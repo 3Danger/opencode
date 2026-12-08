@@ -6,28 +6,39 @@ import { Instructions } from "./index.js"
 
 // Both texts are stored with the value, so the unselected text can still be sent after the agent is edited or removed.
 // `changed` is sent when the same agent's text changes mid-session.
-const Selected = Schema.Struct({ id: Schema.String, active: Schema.String, inactive: Schema.String, changed: Schema.String })
+const Selected = Schema.Struct({
+  id: Schema.String,
+  active: Schema.String,
+  inactive: Schema.String,
+  changed: Schema.String,
+})
 type Selected = typeof Selected.Type
 
 const key = Instructions.Key.make("core/agent")
 const codec = Schema.toCodecJson(Selected)
 
-// One key for every agent: switching between two agents with instructions is one update.
-export const make = (agent: Agent.Info): Instructions.List =>
-  Instructions.make({
+// One key for every agent: switching between two agents with instructions is one update. Leaving an agent sends its
+// current unselected text from `agents`, which an edit while it was selected may have changed without an update.
+export const make = (agent: Agent.Info, agents: ReadonlyArray<Agent.Info> = []): Instructions.List => {
+  const leave = (previous: Selected) => {
+    const now = agents.find((item) => item.id === previous.id)
+    return (now && selected(now)?.inactive) ?? previous.inactive
+  }
+  return Instructions.make({
     key,
     codec,
     read: Effect.succeed(selected(agent) ?? Instructions.removed),
     render: {
       initial: (current) => current.active,
       changed: (previous, current) => {
-        if (previous.id !== current.id) return `${previous.inactive}\n\n${current.active}`
+        if (previous.id !== current.id) return `${leave(previous)}\n\n${current.active}`
         if (previous.active === current.active) return undefined
         return current.changed
       },
-      removed: (previous) => previous.inactive,
+      removed: leave,
     },
   })
+}
 
 function selected(agent: Agent.Info): Selected | undefined {
   if (!agent.instructions) return undefined

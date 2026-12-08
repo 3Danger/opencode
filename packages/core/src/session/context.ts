@@ -242,7 +242,7 @@ const layer = Layer.effect(
           loaded.cwd,
           loaded.entries,
           // Last: it changes whenever the user switches agents, so the sources above stay cached.
-          AgentInstructions.make(agent.info),
+          AgentInstructions.make(agent.info, yield* agents.list()),
         ]),
         tools,
         ...(mode.repl === true ? { replModeKey: CodeModeRepl.modeKey(mode.agents) } : {}),
