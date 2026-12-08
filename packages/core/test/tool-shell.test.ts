@@ -1096,7 +1096,7 @@ describe("ShellTool", () => {
     }),
   )
 
-  codeModeIt.live("drops a timeout a Code Mode shell call still passes and runs the command", () =>
+  codeModeIt.live("rejects a timeout a Code Mode shell call passes, naming the expected input", () =>
     withTempDir((tmp) => {
       reset()
       return withSession(tmp.path, (registry) =>
@@ -1104,8 +1104,9 @@ describe("ShellTool", () => {
           const result = yield* runScript(registry, "call-dropped-timeout", {
             code: `return await tools.shell({ command: ${JSON.stringify(helloCommand)}, timeout: 5000 })`,
           })
-          expect(result.status).toBe("completed")
-          expect(JSON.parse(result.output.output)).toMatchObject({ exitCode: 0, output: "hello" })
+          expect(result.output).toMatchObject({ error: true })
+          expect(result.output.output).toContain("- timeout: Unknown key, not in the tool's signature")
+          expect(result.output.output).toContain("Expected input: { command: string; workdir?: string }")
         }),
       )
     }),

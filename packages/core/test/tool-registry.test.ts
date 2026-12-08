@@ -955,13 +955,13 @@ describe("Tool", () => {
             type: "tool-call",
             id: "call-cm-shell",
             name: "execute",
-            input: { code: 'return await tools.shell({ command: "ls", background: true })' },
+            input: { code: 'return await tools.shell({ command: "ls" })' },
           },
         })
         expect(executed.output).toMatchObject({ output: JSON.stringify({ summary: "ls:omitted:true" }) })
         expect(
           yield* service.check({
-            code: 'return await tools.shell({ command: "build", background: true })',
+            code: 'return await tools.shell({ command: "build" })',
             tools: ["shell"],
             bindings: {},
             policy: Permission.Policy.empty,

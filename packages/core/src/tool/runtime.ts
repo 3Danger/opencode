@@ -7,7 +7,10 @@ import { Effect, JsonPointer, JsonSchema, Result, Schema, SchemaAST, SchemaIssue
 import { $ZodType, toJSONSchema } from "zod/v4/core"
 import { Permission } from "../permission.js"
 
-const formatEffectIssues = SchemaIssue.makeFormatterStandardSchemaV1()
+const formatEffectIssues = SchemaIssue.makeFormatterStandardSchemaV1({
+  leafHook: (issue) =>
+    issue._tag === "UnexpectedKey" ? "Unknown key, not in the tool's signature" : SchemaIssue.defaultLeafHook(issue),
+})
 
 // Codecs for raw JSON Schema inputs (mostly MCP tools), built once per schema object; schemas are not edited after
 // registration. Not an Effect `Cache`: each entry keeps its lookup fiber, which keeps the caller's stack frames and
@@ -62,7 +65,14 @@ export const definition = (tool: Tool.Info<any, any>, codemode = false): ToolDef
 
 /** The input a tool call receives, checked against its direct or Code Mode input schema. */
 export const decode = (tool: Tool.Info<any, any>, input: unknown, codemode = false) =>
-  decodeInput(tool, codemodeOverrides(tool, codemode)?.input ?? tool.input, input)
+  decodeInput(tool, codemodeOverrides(tool, codemode)?.input ?? tool.input, input, { codemode, excess: false })
+
+/**
+ * A Code Mode program's input as it arrives, before plugin hooks: it also fails on keys a closed schema doesn't have,
+ * such as a guessed `timeout`, which decoding would otherwise drop silently. Open schemas still accept extra keys.
+ */
+export const checkCodeMode = (tool: Tool.Info<any, any>, input: unknown) =>
+  decodeInput(tool, codemodeOverrides(tool, true)?.input ?? tool.input, input, { codemode: true, excess: true })
 
 /** A tool's result checked against its direct or Code Mode output schema, with its content normalized. */
 export const settle = (tool: Tool.Info<any, any>, result: Tool.Result, codemode = false) =>
@@ -129,23 +139,42 @@ const settlementMessage = (error: Permission.Error) => {
   }
 }
 
-const decodeInput = (tool: Pick<Tool.Info, "name" | "options">, schema: Tool.ValueSchema<any>, value: unknown) =>
+const decodeInput = (
+  tool: Pick<Tool.Info, "name" | "options">,
+  schema: Tool.ValueSchema<any>,
+  value: unknown,
+  options: { readonly codemode: boolean; readonly excess: boolean },
+) =>
   Effect.gen(function* () {
-    const result = yield* validateInput(schema, value)
-    if (result.issues)
+    const result = yield* validateInput(schema, value, options.excess)
+    if (!result.issues) return result.value
+    if (!options.codemode)
       return yield* new Tool.Error({ message: formatInputIssues(effectiveName(tool), result.issues, value) })
-    return result.value
+    // A program sees only the error, so name the input it should have sent.
+    const { jsonSchemaToTypeScript } = yield* Effect.promise(() => import("@opencode/codemode"))
+    return yield* new Tool.Error({
+      message: formatInputIssues(
+        effectiveName(tool),
+        result.issues,
+        value,
+        jsonSchemaToTypeScript(inputJsonSchema(schema)),
+      ),
+    })
   })
 
 const validateInput = (
   schema: Tool.ValueSchema<any>,
   value: unknown,
+  excess: boolean,
 ): Effect.Effect<StandardSchemaV1.Result<unknown>> => {
   if (isStandardSchema(schema)) return validateStandard(schema, value)
   return Effect.gen(function* () {
     const codec = Schema.isSchema(schema) ? schema : codecFor(schema)
     if (codec === undefined) return { value }
-    return yield* Schema.decodeUnknownEffect(codec)(value, { errors: "all" }).pipe(
+    return yield* Schema.decodeUnknownEffect(codec)(value, {
+      errors: "all",
+      ...(excess ? { onExcessProperty: "error" as const } : {}),
+    }).pipe(
       Effect.match({
         onFailure: (error) => formatEffectIssues(error.issue),
         onSuccess: (value) => ({ value }),
@@ -154,7 +183,12 @@ const validateInput = (
   })
 }
 
-const formatInputIssues = (tool: string, issues: ReadonlyArray<StandardSchemaV1.Issue>, value: unknown) => {
+const formatInputIssues = (
+  tool: string,
+  issues: ReadonlyArray<StandardSchemaV1.Issue>,
+  value: unknown,
+  signature?: string,
+) => {
   const details = issues.slice(0, 5).map((issue) => {
     const path =
       issue.path?.reduce<string>((path, segment) => {
@@ -165,7 +199,7 @@ const formatInputIssues = (tool: string, issues: ReadonlyArray<StandardSchemaV1.
     return `- ${path}: ${issue.message}`
   })
   if (issues.length > 5) details.push(`- ...and ${issues.length - 5} more ${issues.length === 6 ? "issue" : "issues"}`)
-  return `Invalid arguments for tool "${tool}":\n${details.join("\n")}\n\nArguments provided:\n${JSON.stringify(value, null, 2)}\n\nUpdate the arguments and call the tool again.`
+  return `Invalid arguments for tool "${tool}":\n${details.join("\n")}${signature === undefined ? "" : `\n\nExpected input: ${signature}`}\n\nArguments provided:\n${JSON.stringify(value, null, 2)}\n\nUpdate the arguments and call the tool again.`
 }
 
 const jsonSchema = (schema: JsonSchema.JsonSchema) => {

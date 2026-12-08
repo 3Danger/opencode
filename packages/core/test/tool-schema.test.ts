@@ -7,7 +7,7 @@ import { Session } from "@opencode/schema/session"
 import { SessionMessage } from "@opencode/schema/session-message"
 import type { Info } from "@opencode/schema/tool"
 import { Tool } from "../src/tool"
-import { definition, execute } from "../src/tool/runtime"
+import { checkCodeMode, definition, execute } from "../src/tool/runtime"
 import { noToolCalls } from "./lib/tool"
 
 const context = {
@@ -456,6 +456,29 @@ test("raw JSON schemas validate and decode tool input", async () => {
         'Invalid arguments for tool "raw":\n- value: Expected string\n- nested.count: Expected a value greater than or equal to 1\n\nArguments provided:\n{\n  "value": 1,\n  "nested": {\n    "count": 0\n  }\n}\n\nUpdate the arguments and call the tool again.',
     }),
   )
+})
+
+test("Code Mode calls reject unknown keys only on closed schemas and name the expected input", async () => {
+  const closed: Info = {
+    name: "closed",
+    description: "Closed tool",
+    input: Schema.Struct({ command: Schema.String, workdir: Schema.optionalKey(Schema.String) }),
+    execute: (input) => Effect.succeed({ content: JSON.stringify(input) }),
+  }
+  const open: Info = {
+    name: "open",
+    description: "Open tool",
+    input: { type: "object", properties: { perPage: { type: "number" } } },
+    execute: (input) => Effect.succeed({ content: JSON.stringify(input) }),
+  }
+
+  expect(await Effect.runPromise(Effect.flip(checkCodeMode(closed, { command: "ls", timeout: 5 })))).toEqual(
+    new Tool.Error({
+      message:
+        'Invalid arguments for tool "closed":\n- timeout: Unknown key, not in the tool\'s signature\n\nExpected input: { command: string; workdir?: string }\n\nArguments provided:\n{\n  "command": "ls",\n  "timeout": 5\n}\n\nUpdate the arguments and call the tool again.',
+    }),
+  )
+  expect(await Effect.runPromise(checkCodeMode(open, { per_page: 5 }))).toEqual({ per_page: 5 })
 })
 
 test("raw JSON schemas resolve draft-07 definitions", async () => {
