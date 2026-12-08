@@ -5627,6 +5627,8 @@ pub struct ModelCompatibility {
     pub supports_effort_updates: Option<bool>,
     #[serde(rename = "supportsSystemUpdates", default, skip_serializing_if = "Option::is_none")]
     pub supports_system_updates: Option<bool>,
+    #[serde(rename = "supportsMessageThreads", default, skip_serializing_if = "Option::is_none")]
+    pub supports_message_threads: Option<bool>,
     #[serde(rename = "mediaInput", default, skip_serializing_if = "Option::is_none")]
     pub media_input: Option<ModelMediaInput>,
 }
@@ -6748,6 +6750,8 @@ pub struct ProviderCompatibility {
     pub cache_format: Option<ModelCacheFormat>,
     #[serde(rename = "requireSignature", default, skip_serializing_if = "Option::is_none")]
     pub require_signature: Option<bool>,
+    #[serde(rename = "supportsMessageThreads", default, skip_serializing_if = "Option::is_none")]
+    pub supports_message_threads: Option<bool>,
     #[serde(rename = "mediaInput", default, skip_serializing_if = "Option::is_none")]
     pub media_input: Option<ModelMediaInput>,
 }
