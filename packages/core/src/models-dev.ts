@@ -78,6 +78,8 @@ const SourceApi = Schema.Struct({
       // Mid-conversation changes the API takes without breaking the prompt cache.
       effort_updates: Schema.optional(Schema.Boolean),
       system_updates: Schema.optional(Schema.Boolean),
+      // Keeps the conversation server-side, so a request can send only its new messages.
+      message_threads: Schema.optional(Schema.Boolean),
     }),
   ),
   sdk: Schema.optional(
@@ -371,6 +373,7 @@ function route(
     // model-wide flag isn't read: it can describe another API, such as Chat Completions developer messages.
     ...(api.capabilities?.effort_updates === true ? { supportsEffortUpdates: true } : {}),
     ...(api.capabilities?.system_updates === true ? { supportsSystemUpdates: true } : {}),
+    ...(api.capabilities?.message_threads === true ? { supportsMessageThreads: true } : {}),
   }
   return {
     package: packageName,

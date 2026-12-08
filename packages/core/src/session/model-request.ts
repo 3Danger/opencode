@@ -93,7 +93,7 @@ export interface Input {
   readonly system: Array<SystemPart>
   readonly messages: Array<SessionHookMessage.RequestMessage>
   readonly toolChoice?: LLMRequestInput["toolChoice"]
-  /** Only the durable runner may use a stateful WebSocket. */
+  /** Only the durable runner may use a stateful WebSocket, or an Anthropic message thread on its primary steps. */
   readonly webSocket?: "session"
   /** Prompt size, measured by the provider or estimated. The default output limit leaves room for it. */
   readonly inputTokens?: { readonly measured: number; readonly estimated: number }
@@ -607,11 +607,23 @@ export const layer = Layer.effect(
               model.chunkTimeout,
             )
           : undefined
+      // Message threads keep the conversation server-side, so like the WebSocket they belong to the durable runner.
+      const continuation =
+        kind === "primary" &&
+        input.webSocket === "session" &&
+        request.model.capabilities?.messageThreads === true &&
+        !viaGateway(request.model)
+          ? transport.continuation(session.id)
+          : undefined
 
       return {
         event: shaped,
         request,
-        options: { ...(http ? { http } : {}), ...(webSocket ? { webSocket } : {}) },
+        options: {
+          ...(http ? { http } : {}),
+          ...(webSocket ? { webSocket } : {}),
+          ...(continuation ? { continuation } : {}),
+        },
         retry: (event: Parameters<Prepared["retry"]>[0]) =>
           hooks.trigger("session", "retry", event).pipe(Effect.asVoid),
         // Permission.assert and the question tool throw declines as defects so tools cannot
@@ -648,6 +660,17 @@ export const layer = Layer.effect(
     })
   }),
 )
+
+const gatewayProviders = new Set(["opencode", "opencode-go"])
+
+// The OpenCode gateway withholds the threads beta and checks the tools of every request, which a continue omits.
+const viaGateway = (model: LLMRequest["model"]) => {
+  if (gatewayProviders.has(model.provider)) return true
+  const baseURL = ProviderShared.baseURL(model)
+  if (!baseURL || !URL.canParse(baseURL)) return false
+  const host = new URL(baseURL).hostname.toLowerCase()
+  return host === "opencode.ai" || host.endsWith(".opencode.ai")
+}
 
 export const node = makeLocationNode({
   service: Service,

@@ -297,6 +297,7 @@ describe("ModelsDev Service", () => {
                     tools: { freeform: ["text", "future-grammar", "lark"] },
                     effort_updates: true,
                     system_updates: true,
+                    message_threads: true,
                   },
                 },
                 "chat-completions": {
@@ -311,7 +312,11 @@ describe("ModelsDev Service", () => {
                 messages: {
                   base_url: "https://claude.acme.test/v1",
                   sdk: { aisdk: "@ai-sdk/anthropic" },
-                  capabilities: { tools: { freeform: ["future-grammar"] }, effort_updates: false },
+                  capabilities: {
+                    tools: { freeform: ["future-grammar"] },
+                    effort_updates: false,
+                    message_threads: false,
+                  },
                 },
               },
             }),
@@ -355,8 +360,10 @@ describe("ModelsDev Service", () => {
       expect(acmeModel("acme-responses")?.compatibility).toMatchObject({
         supportsEffortUpdates: true,
         supportsSystemUpdates: true,
+        supportsMessageThreads: true,
       })
       expect(acmeModel("acme-fallback")?.compatibility?.supportsEffortUpdates).toBeUndefined()
+      expect(acmeModel("acme-fallback")?.compatibility?.supportsMessageThreads).toBeUndefined()
       expect(acmeModel("acme-fallback")?.settings).toEqual({ baseURL: "https://claude.acme.test/v1" })
 
       const azureModel = (id: string) => azure?.models.find((model) => model.id === id)

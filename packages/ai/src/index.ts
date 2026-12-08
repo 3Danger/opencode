@@ -81,8 +81,10 @@ export interface RunOptions {
 /** Options for reading or writing an asset. Downloads use the asset's own `middleware`, never a caller's. */
 export type AssetRunOptions = Omit<RunOptions, "middleware">
 
-/** Options of an Effect API call, without its Effect-typed `http` and `webSocket`, plus `RunOptions`. */
-type PromiseOptions<Options> = Options extends unknown ? Omit<Options, "http" | "webSocket"> & RunOptions : never
+/** Options of an Effect API call, without its Effect-typed `http`, `webSocket` and `continuation`, plus `RunOptions`. */
+type PromiseOptions<Options> = Options extends unknown
+  ? Omit<Options, "http" | "webSocket" | "continuation"> & RunOptions
+  : never
 
 /** How a queued generation is polled, in milliseconds. */
 export interface Poll {

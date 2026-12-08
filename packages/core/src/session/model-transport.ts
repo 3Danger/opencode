@@ -4,6 +4,7 @@ import {
   WebSocketTransport,
   type ChannelObservation,
   type ChannelCheckpoint,
+  type Continuation,
   type WebSocketChannelExchange,
   type WebSocketChannelExecution,
   type WebSocketChannelExecutor,
@@ -55,6 +56,16 @@ interface State {
   httpFallback: boolean
   streamFailures: number
   channel?: Channel
+  readonly thread: Thread
+}
+
+/** HTTP continuation state, such as an Anthropic message thread. In memory only: a restart sends in full. */
+interface Thread {
+  checkpoint?: ChannelCheckpoint
+  /** The latest attempt; only it may stage and commit. */
+  attempt?: object
+  staged?: ChannelCheckpoint
+  disabled: boolean
 }
 
 /** Selects the connection for one exchange. Its output feeds the affinity key, so changed headers reopen the socket. */
@@ -79,6 +90,8 @@ export interface Interface {
     interceptor?: Interceptor,
     idleTimeout?: number | false,
   ) => WebSocketChannelExecutor
+  /** The Session's HTTP continuation. A checkpoint commits only once its response was read to the end. */
+  readonly continuation: (sessionID: SessionSchema.ID) => Continuation
   readonly close: (sessionID: SessionSchema.ID) => Effect.Effect<void>
   readonly closeAll: Effect.Effect<void>
 }
@@ -134,7 +147,13 @@ export const makeLayer = (connector: WebSocketConnector) =>
       const state = (sessionID: SessionSchema.ID) => {
         const current = states.get(sessionID)
         if (current) return current
-        const created = { lock: Semaphore.makeUnsafe(1), closed: false, httpFallback: false, streamFailures: 0 }
+        const created: State = {
+          lock: Semaphore.makeUnsafe(1),
+          closed: false,
+          httpFallback: false,
+          streamFailures: 0,
+          thread: { disabled: false },
+        }
         states.set(sessionID, created)
         return created
       }
@@ -536,6 +555,36 @@ export const makeLayer = (connector: WebSocketConnector) =>
         },
       })
 
+      // Taking the checkpoint means a reply is continued at most once: a failed, interrupted or concurrent request
+      // leaves nothing behind, so the next one starts a new thread.
+      const continuation = (sessionID: SessionSchema.ID): Continuation => ({
+        start: Effect.sync(() => {
+          const thread = state(sessionID).thread
+          const attempt = {}
+          const checkpoint = thread.checkpoint
+          thread.checkpoint = undefined
+          thread.staged = undefined
+          thread.attempt = attempt
+          return {
+            checkpoint,
+            disabled: thread.disabled,
+            stage: (staged) =>
+              Effect.sync(() => {
+                if (thread.attempt === attempt) thread.staged = staged
+              }),
+            disable: Effect.sync(() => {
+              thread.disabled = true
+            }),
+            complete: Effect.sync(() => {
+              if (thread.attempt !== attempt || states.get(sessionID)?.thread !== thread) return
+              thread.checkpoint = thread.staged
+              thread.staged = undefined
+              thread.attempt = undefined
+            }),
+          }
+        }),
+      })
+
       const close = Effect.fn("SessionModelTransport.close")(function* (sessionID: SessionSchema.ID) {
         const owner = states.get(sessionID)
         if (!owner) return
@@ -557,7 +606,7 @@ export const makeLayer = (connector: WebSocketConnector) =>
       })
 
       yield* Effect.addFinalizer(() => closeAll)
-      return Service.of({ bind, close, closeAll })
+      return Service.of({ bind, continuation, close, closeAll })
     }),
   )
 

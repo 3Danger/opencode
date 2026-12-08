@@ -101,6 +101,8 @@ function capabilities(model: Json, api: Json) {
     topP: model.top_p,
     topK: model.top_k,
     systemUpdates: yes(api.system_updates ?? model.system_updates),
+    // Only the API entry says whether it keeps threads; a model-wide flag can describe another host.
+    messageThreads: yes(api.message_threads),
     store: model.store,
     streamUsage: model.stream_usage,
     serviceTier: model.service_tier,

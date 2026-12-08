@@ -288,6 +288,7 @@ const CAPABILITY_KEYS = [
   "streamUsage",
   "supportsEffortUpdates",
   "supportsSystemUpdates",
+  "supportsMessageThreads",
 ] as const
 
 const capabilities = (base: LanguageModel["capabilities"], compatibility: Compatibility) => ({
@@ -300,6 +301,7 @@ const capabilities = (base: LanguageModel["capabilities"], compatibility: Compat
     ? { reasoning: { ...base?.reasoning, updates: compatibility.supportsEffortUpdates } }
     : {}),
   ...("supportsSystemUpdates" in compatibility ? { systemUpdates: compatibility.supportsSystemUpdates } : {}),
+  ...("supportsMessageThreads" in compatibility ? { messageThreads: compatibility.supportsMessageThreads } : {}),
 })
 
 const gzipProviders = new Set<string>([Provider.ID.opencode, "opencode-go"])

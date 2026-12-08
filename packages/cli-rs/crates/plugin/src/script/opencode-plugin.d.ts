@@ -2590,6 +2590,7 @@ declare module "opencode:plugin" {
     supportsThinkingBlockBinding?: boolean
     supportsEffortUpdates?: boolean
     supportsSystemUpdates?: boolean
+    supportsMessageThreads?: boolean
     mediaInput?: ModelMediaInput
   }
 
@@ -2957,6 +2958,7 @@ declare module "opencode:plugin" {
     streamUsage?: boolean
     cacheFormat?: ModelCacheFormat
     requireSignature?: boolean
+    supportsMessageThreads?: boolean
     mediaInput?: ModelMediaInput
   }
 

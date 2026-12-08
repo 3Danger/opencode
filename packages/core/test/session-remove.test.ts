@@ -31,6 +31,7 @@ const transport = Layer.effect(
     yield* Effect.addFinalizer(() => Effect.sync(() => transportScopes.delete(scope)))
     return SessionModelTransport.Service.of({
       bind: () => ({ execute: () => Effect.die("Unexpected WebSocket execution") }),
+      continuation: () => ({ start: Effect.die("Unexpected HTTP continuation") }),
       close: (sessionID) => Effect.sync(() => closed.push(sessionID)),
       closeAll: Effect.void,
     })

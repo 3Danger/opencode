@@ -853,6 +853,7 @@ export type ModelCompatibility = {
   supportsThinkingBlockBinding?: boolean
   supportsEffortUpdates?: boolean
   supportsSystemUpdates?: boolean
+  supportsMessageThreads?: boolean
   mediaInput?: ModelMediaInput
 }
 
@@ -866,6 +867,7 @@ export type ProviderCompatibility = {
   streamUsage?: boolean
   cacheFormat?: ModelCacheFormat
   requireSignature?: boolean
+  supportsMessageThreads?: boolean
   mediaInput?: ModelMediaInput
 }
 

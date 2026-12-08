@@ -29,6 +29,7 @@ const transport = Layer.succeed(
   SessionModelTransport.Service,
   SessionModelTransport.Service.of({
     bind: () => ({ execute: () => Effect.die("Unexpected WebSocket execution") }),
+    continuation: () => ({ start: Effect.die("Unexpected HTTP continuation") }),
     close: () => Effect.void,
     closeAll: Effect.void,
   }),

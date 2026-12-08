@@ -322,6 +322,7 @@ const layer = Layer.unwrap(
       SessionModelTransport.Service,
       SessionModelTransport.Service.of({
         bind: () => ({ execute: () => Effect.die("Unexpected WebSocket execution") }),
+        continuation: () => ({ start: Effect.die("Unexpected HTTP continuation") }),
         close: (sessionID) => Effect.sync(() => state.closedTransports.push(sessionID)),
         closeAll: Effect.void,
       }),

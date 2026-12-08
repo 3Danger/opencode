@@ -48,6 +48,8 @@ export const Compatibility = Schema.Struct({
   supportsEffortUpdates: Schema.Boolean.pipe(optional),
   /** Anthropic Messages: accepts system messages mid-conversation. Overrides model-ID detection. */
   supportsSystemUpdates: Schema.Boolean.pipe(optional),
+  /** Anthropic Messages: keeps message threads, so each step sends only its new messages. Off unless set. */
+  supportsMessageThreads: Schema.Boolean.pipe(optional),
   /** System One: where the decision host reads media. Unset keeps the route default. */
   mediaInput: MediaInput.pipe(optional),
 }).annotate({ identifier: "Model.Compatibility" })

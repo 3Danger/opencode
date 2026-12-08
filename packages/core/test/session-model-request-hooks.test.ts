@@ -1,6 +1,6 @@
 import { describe, expect } from "bun:test"
 import { AssistantMessage, LanguageModel, Message, ReasoningPart, TextPart, ToolDefinition } from "@opencode/ai/effect"
-import { OpenAIChat } from "@opencode/ai/internal/protocols"
+import { AnthropicMessages, OpenAIChat } from "@opencode/ai/internal/protocols"
 import { Agent } from "@opencode/schema/agent"
 import { Money } from "@opencode/schema/money"
 import { Session } from "@opencode/schema/session"
@@ -43,6 +43,7 @@ const model = SessionRunnerModel.resolved(
 )
 const transport = SessionModelTransport.Service.of({
   bind: () => ({ execute: () => Effect.die("unused WebSocket execution") }),
+  continuation: () => ({ start: Effect.die("Unexpected HTTP continuation") }),
   close: () => Effect.void,
   closeAll: Effect.void,
 })
@@ -367,6 +368,7 @@ describe("SessionModelRequest HTTP hooks", () => {
               return { frames: Stream.empty, complete: Effect.void }
             }),
         }),
+        continuation: () => ({ start: Effect.die("Unexpected HTTP continuation") }),
         close: () => Effect.void,
         closeAll: Effect.void,
       })
@@ -405,6 +407,57 @@ describe("SessionModelRequest HTTP hooks", () => {
         "send:primary:create",
         "receive:primary:created",
       ])
+    }),
+  )
+
+  it.effect("binds the Session's message thread only to runner steps on routes that keep threads", () =>
+    Effect.gen(function* () {
+      const bound: Array<Session.ID> = []
+      const continuation = { start: Effect.die("unused HTTP continuation") }
+      const threadTransport = SessionModelTransport.Service.of({
+        ...transport,
+        continuation: (sessionID) => {
+          bound.push(sessionID)
+          return continuation
+        },
+      })
+      const requests = yield* SessionModelRequest.Service.pipe(
+        Effect.provide(SessionModelRequest.layer),
+        Effect.provideService(SessionModelTransport.Service, threadTransport),
+      )
+      const claude = (input: { provider?: string; baseURL?: string; threads?: boolean } = {}) =>
+        SessionRunnerModel.resolved(
+          LanguageModel.make({
+            id: "claude-opus-5-5",
+            provider: input.provider ?? "anthropic",
+            api: AnthropicMessages.api.with({ baseURL: input.baseURL ?? "https://api.anthropic.com/v1" }),
+            capabilities: input.threads === false ? undefined : { messageThreads: true },
+          }),
+          {
+            capabilities: { tools: true, input: ["text"], output: ["text"] },
+            cost: [],
+            limit: { context: 200_000, output: 32_000 },
+          },
+        )
+      const options = (kind: "primary" | "compaction", resolved: SessionRunnerModel.Resolved, runner = true) =>
+        requests[kind]({
+          session,
+          agent: Agent.ID.make("build"),
+          model: resolved,
+          system: [],
+          messages: [],
+          ...(runner ? { webSocket: "session" as const } : {}),
+        }).pipe(Effect.map((prepared) => prepared.options.continuation))
+
+      expect(yield* options("primary", claude())).toBe(continuation)
+      expect(bound).toEqual([session.id])
+      expect(yield* options("primary", claude(), false)).toBeUndefined()
+      expect(yield* options("compaction", claude())).toBeUndefined()
+      expect(yield* options("primary", claude({ threads: false }))).toBeUndefined()
+      expect(yield* options("primary", claude({ provider: "opencode" }))).toBeUndefined()
+      expect(yield* options("primary", claude({ provider: "opencode-go" }))).toBeUndefined()
+      expect(yield* options("primary", claude({ baseURL: "https://opencode.ai/zen/v1" }))).toBeUndefined()
+      expect(bound).toEqual([session.id])
     }),
   )
 })

@@ -13,6 +13,8 @@ export type { HttpMiddleware } from "./route/executor.js"
 export type {
   ChannelCheckpoint,
   ChannelObservation,
+  Continuation,
+  ContinuationAttempt,
   WebSocketChannelExchange,
   WebSocketChannelExecution,
   WebSocketChannelExecutor,

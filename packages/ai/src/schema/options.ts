@@ -300,6 +300,11 @@ export interface Capabilities {
   readonly topK?: boolean
   /** Accepts mid-conversation system messages. Anthropic Messages detects it from the model ID when unset. */
   readonly systemUpdates?: boolean
+  /**
+   * Keeps the conversation server-side so a request can send only its new messages (Anthropic message threads).
+   * Only a tested route sets it; a caller still has to bind a `continuation` to the request.
+   */
+  readonly messageThreads?: boolean
   /** Accepts `store`. OpenAI Chat detects it from the provider when unset. */
   readonly store?: boolean
   /** Accepts `stream_options.include_usage`. OpenAI Chat defaults to true. */

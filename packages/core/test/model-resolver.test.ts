@@ -92,21 +92,25 @@ describe("ModelResolver", () => {
     }),
   )
 
-  it.effect("gives the AI model the effort and system update flags, and leaves them unset otherwise", () =>
+  it.effect("gives the AI model the effort, system update and thread flags, and leaves them unset otherwise", () =>
     Effect.gen(function* () {
       const flags = (compatibility?: Compatibility) =>
         ModelResolver.fromCatalogModel(model("@opencode/ai/providers/anthropic", { compatibility })).pipe(
           Effect.map((resolved) => ({
             effort: resolved.capabilities?.reasoning?.updates,
             system: resolved.capabilities?.systemUpdates,
+            threads: resolved.capabilities?.messageThreads,
           })),
         )
-      expect(yield* flags({ supportsEffortUpdates: true, supportsSystemUpdates: true })).toEqual({
-        effort: true,
-        system: true,
+      expect(
+        yield* flags({ supportsEffortUpdates: true, supportsSystemUpdates: true, supportsMessageThreads: true }),
+      ).toEqual({ effort: true, system: true, threads: true })
+      expect(yield* flags({ supportsSystemUpdates: false })).toEqual({
+        effort: undefined,
+        system: false,
+        threads: undefined,
       })
-      expect(yield* flags({ supportsSystemUpdates: false })).toEqual({ effort: undefined, system: false })
-      expect(yield* flags()).toEqual({ effort: undefined, system: undefined })
+      expect(yield* flags()).toEqual({ effort: undefined, system: undefined, threads: undefined })
     }),
   )
 

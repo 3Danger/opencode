@@ -4,7 +4,7 @@ import { Api } from "../api.js"
 import { resolve } from "./credential.js"
 import { Endpoint } from "./endpoint.js"
 import { RequestExecutor } from "./executor.js"
-import type { HttpMiddleware, TransportRuntime, WebSocketChannelExecutor } from "./transport/index.js"
+import type { Continuation, HttpMiddleware, TransportRuntime, WebSocketChannelExecutor } from "./transport/index.js"
 import { applyCachePolicy } from "../cache-policy.js"
 import { costFacts, estimateCost } from "../cost.js"
 import { applyEffortUpdates } from "../effort-updates.js"
@@ -47,6 +47,8 @@ export interface TextOperations {
 export interface StreamOptions {
   readonly http?: HttpMiddleware
   readonly webSocket?: WebSocketChannelExecutor
+  /** Lets a route that supports it send only what is new since this conversation's previous response. */
+  readonly continuation?: Continuation
 }
 
 export interface StreamMethod {
@@ -245,6 +247,7 @@ export const prepareTransport = <Body>(
     encodeBody: ProviderShared.encodeJson,
     middleware: RequestExecutor.withFetch(request.http?.fetch, options?.http),
     webSocket: options?.webSocket,
+    continuation: options?.continuation,
   })
 
 /** Runs a prepared request through `api`'s transport and decodes its stream with the API's protocol. */

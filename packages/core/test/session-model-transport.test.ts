@@ -1106,3 +1106,55 @@ describe("SessionModelTransport", () => {
     )
   })
 })
+
+describe("SessionModelTransport HTTP continuation", () => {
+  const checkpoint = (id: string) => ({ protocol: "test.thread", value: id })
+  const layer = SessionModelTransport.makeLayer({ open: () => Effect.die("unused WebSocket") })
+  const runContinuation = <A, E>(effect: Effect.Effect<A, E, SessionModelTransport.Service>) =>
+    Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.scoped))
+
+  test("commits a staged checkpoint only once its response completes, and hands it out once", () =>
+    runContinuation(
+      Effect.gen(function* () {
+        const continuation = (yield* SessionModelTransport.Service).continuation(session)
+        const first = yield* continuation.start
+        expect(first.checkpoint).toBeUndefined()
+        yield* first.stage(checkpoint("reply-1"))
+
+        // A step that failed or was interrupted never completes, so its reply is never continued.
+        const failed = yield* continuation.start
+        expect(failed.checkpoint).toBeUndefined()
+        yield* failed.stage(checkpoint("reply-2"))
+        yield* first.complete
+
+        const retried = yield* continuation.start
+        expect(retried.checkpoint).toBeUndefined()
+        yield* retried.stage(checkpoint("reply-3"))
+        yield* retried.complete
+
+        expect((yield* continuation.start).checkpoint).toEqual(checkpoint("reply-3"))
+        // Taking it means a second request cannot continue the same reply.
+        expect((yield* continuation.start).checkpoint).toBeUndefined()
+      }),
+    ))
+
+  test("keeps Sessions apart and forgets a closed Session's thread", () =>
+    runContinuation(
+      Effect.gen(function* () {
+        const transport = yield* SessionModelTransport.Service
+        const attempt = yield* transport.continuation(session).start
+        yield* attempt.stage(checkpoint("reply-1"))
+        yield* attempt.disable
+        yield* attempt.complete
+        const other = yield* transport.continuation(otherSession).start
+        expect(other).toMatchObject({ checkpoint: undefined, disabled: false })
+
+        const pending = yield* transport.continuation(session).start
+        expect(pending).toMatchObject({ checkpoint: checkpoint("reply-1"), disabled: true })
+        yield* pending.stage(checkpoint("reply-2"))
+        yield* transport.close(session)
+        yield* pending.complete
+        expect(yield* transport.continuation(session).start).toMatchObject({ checkpoint: undefined, disabled: false })
+      }),
+    ))
+})

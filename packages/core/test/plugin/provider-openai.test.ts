@@ -406,6 +406,7 @@ describe("OpenAIPlugin", () => {
       const executor = { execute: () => Effect.die("unused WebSocket execution") }
       const transport = SessionModelTransport.Service.of({
         bind: () => executor,
+        continuation: () => ({ start: Effect.die("Unexpected HTTP continuation") }),
         close: () => Effect.void,
         closeAll: Effect.void,
       })
