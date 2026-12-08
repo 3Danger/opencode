@@ -1088,18 +1088,18 @@ describe("ShellTool", () => {
           const snapshot = yield* registry.snapshot()
           // Pinned: listed even when the catalog has no room for other tools, with the result contract in the field
           // annotations.
-          const pinned = CodeModeCatalog.summarize(snapshot.codeModeCatalog!, { budget: 0 }).namespaces.flatMap(
-            (namespace) => namespace.entries,
+          const pinned = CodeModeCatalog.build(snapshot.codeModeCatalog!).blocks.filter(
+            (block) => block._tag === "tool",
           )
-          expect(pinned.map((entry) => entry.path)).toEqual(["shell"])
-          expect(pinned[0]!.line).toContain("Execute a shell command and return its output.")
-          expect(pinned[0]!.line).toContain("Commands run until they exit.")
-          expect(pinned[0]!.line).not.toContain("timeout?:")
-          expect(pinned[0]!.line).not.toContain("background?:")
-          expect(pinned[0]!.line).not.toContain("after their timeout move to the background")
-          expect(pinned[0]!.line).not.toContain("Background commands return immediately")
-          expect(pinned[0]!.line).toContain("A result without shellID is final")
-          expect(pinned[0]!.line).toContain("there are no separate stdout or stderr fields")
+          expect(pinned.map(CodeModeCatalog.key)).toEqual(["tool:shell"])
+          expect(pinned[0]!.text).toContain("Execute a shell command and return its output.")
+          expect(pinned[0]!.text).toContain("Commands run until they exit.")
+          expect(pinned[0]!.text).not.toContain("timeout?:")
+          expect(pinned[0]!.text).not.toContain("background?:")
+          expect(pinned[0]!.text).not.toContain("after their timeout move to the background")
+          expect(pinned[0]!.text).not.toContain("Background commands return immediately")
+          expect(pinned[0]!.text).toContain("A result without shellID is final")
+          expect(pinned[0]!.text).toContain("there are no separate stdout or stderr fields")
         }),
       )
     }),
