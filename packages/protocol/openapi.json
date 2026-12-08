@@ -25262,6 +25262,9 @@
           "supportsSystemUpdates": {
             "type": "boolean"
           },
+          "supportsMessageThreads": {
+            "type": "boolean"
+          },
           "mediaInput": {
             "$ref": "#/components/schemas/Model.MediaInput"
           }
@@ -26578,6 +26581,9 @@
             "$ref": "#/components/schemas/Model.CacheFormat"
           },
           "requireSignature": {
+            "type": "boolean"
+          },
+          "supportsMessageThreads": {
             "type": "boolean"
           },
           "mediaInput": {
