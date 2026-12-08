@@ -322,7 +322,7 @@ it.live("scheduled code uses session capabilities after one-time approval", () =
               const file = Bun.file(path.resolve("fixture.txt"))
               const files = await new Bun.Glob("*.txt").scan()
               await Bun.write("result.txt", await file.text())
-              const shell = await tools.shell({ command: "echo automation-output", description: "Print a test line" })
+              const shell = await tools.shell({ command: "echo automation-output" })
               const text = await (await fetch(args)).text()
               return { state: { files, output: shell.output.trim(), exitCode: shell.exitCode, text }, done: true }
             `,

@@ -55,7 +55,7 @@ export const Plugin = define({
           if (aliased) event.tool = aliased.id
           const schema = definition(tool, event.codemode).inputSchema
           if (event.tool === "shell") event.input = renameCwd(event.input)
-          if (schema.type === "object") event.input = repair(event.input, schema, schema, 0)
+          if (schema.type === "object") event.input = repair(event.input, schema, schema, 0, event.codemode)
           if (!target || !isRecord(event.input)) return
           const input = { ...event.input }
           event.input = input
@@ -129,22 +129,29 @@ type Field = {
 const removed = Symbol("removed")
 const nodes = new WeakMap<JsonSchema.JsonSchema, Node>()
 
-function repair(value: unknown, schema: JsonSchema.JsonSchema, root: JsonSchema.JsonSchema, depth: number): unknown {
+// Code Mode keeps keys a closed object doesn't have, so the call fails naming them instead of running without them.
+function repair(
+  value: unknown,
+  schema: JsonSchema.JsonSchema,
+  root: JsonSchema.JsonSchema,
+  depth: number,
+  codemode: boolean,
+): unknown {
   if (depth > maxDepth) return value
   const node = facts(schema)
 
   if (node.kind === "ref") {
     const definitions = root[node.defs]
     const target = isRecord(definitions) && Object.hasOwn(definitions, node.name) ? definitions[node.name] : undefined
-    return isRecord(target) ? repair(value, target, root, depth + 1) : value
+    return isRecord(target) ? repair(value, target, root, depth + 1, codemode) : value
   }
   if (node.kind === "types") {
     if ((value === null && node.types.has("null")) || node.types.has(typeof value)) return value
-    return repair(value, node.narrowed, root, depth + 1)
+    return repair(value, node.narrowed, root, depth + 1, codemode)
   }
   if (node.kind === "union") {
     if (value === null || node.types.has(typeof value)) return value
-    return repair(value, node.candidate, root, depth + 1)
+    return repair(value, node.candidate, root, depth + 1, codemode)
   }
   if (node.kind === "number") {
     if (typeof value !== "string" || value.trim() === "") return value
@@ -152,8 +159,8 @@ function repair(value: unknown, schema: JsonSchema.JsonSchema, root: JsonSchema.
     return Number.isFinite(parsed) && (!node.integer || Number.isSafeInteger(parsed)) ? parsed : value
   }
   if (node.kind === "boolean") return value === "true" ? true : value === "false" ? false : value
-  if (node.kind === "object") return repairObject(value, node, root, depth)
-  if (node.kind === "array") return repairArray(value, node, root, depth)
+  if (node.kind === "object") return repairObject(value, node, root, depth, codemode)
+  if (node.kind === "array") return repairArray(value, node, root, depth, codemode)
   return value
 }
 
@@ -162,6 +169,7 @@ function repairObject(
   node: Extract<Node, { kind: "object" }>,
   root: JsonSchema.JsonSchema,
   depth: number,
+  codemode: boolean,
 ): unknown {
   const parsed = typeof value === "string" ? Option.getOrUndefined(decodeJson(value)) : value
   if (!isRecord(parsed)) return value
@@ -175,8 +183,8 @@ function repairObject(
       ? current === null
         ? field.dropsNull
         : field.dropsEmpty && isRecord(current) && Object.keys(current).length === 0
-      : closed
-    const next = drop ? removed : schema ? repair(current, schema, root, depth + 1) : current
+      : closed && !codemode
+    const next = drop ? removed : schema ? repair(current, schema, root, depth + 1, codemode) : current
     if (next === current) return result
     const copy = result === parsed ? { ...parsed } : result
     if (next === removed) {
@@ -193,13 +201,14 @@ function repairArray(
   node: Extract<Node, { kind: "array" }>,
   root: JsonSchema.JsonSchema,
   depth: number,
+  codemode: boolean,
 ): unknown {
   const parsed = typeof value === "string" ? Option.getOrUndefined(decodeJson(value)) : value
 
   if (Array.isArray(parsed)) {
     return parsed.reduce<unknown[]>((result, item, index) => {
       const member = node.tuple && index < node.tuple.length ? node.tuple[index] : node.rest
-      const next = member ? repair(item, member, root, depth + 1) : item
+      const next = member ? repair(item, member, root, depth + 1, codemode) : item
       if (next === item) return result
       const copy = result === parsed ? parsed.slice() : result
       copy[index] = next
@@ -208,7 +217,7 @@ function repairArray(
   }
 
   if (!node.wrap) return value
-  const repaired = repair(value, node.wrap, root, depth + 1)
+  const repaired = repair(value, node.wrap, root, depth + 1, codemode)
   const type = node.wrap.type
   const compatible =
     type === "object"

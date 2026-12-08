@@ -7,10 +7,8 @@ import { Effect, JsonPointer, JsonSchema, Result, Schema, SchemaAST, SchemaIssue
 import { $ZodType, toJSONSchema } from "zod/v4/core"
 import { Permission } from "../permission.js"
 
-const formatEffectIssues = SchemaIssue.makeFormatterStandardSchemaV1({
-  leafHook: (issue) =>
-    issue._tag === "UnexpectedKey" ? "Unknown key, not in the tool's signature" : SchemaIssue.defaultLeafHook(issue),
-})
+const formatEffectIssues = SchemaIssue.makeFormatterStandardSchemaV1()
+const unknownKey = "Unknown key, not in the tool's signature"
 
 // Codecs for raw JSON Schema inputs (mostly MCP tools), built once per schema object; schemas are not edited after
 // registration. Not an Effect `Cache`: each entry keeps its lookup fiber, which keeps the caller's stack frames and
@@ -65,14 +63,39 @@ export const definition = (tool: Tool.Info<any, any>, codemode = false): ToolDef
 
 /** The input a tool call receives, checked against its direct or Code Mode input schema. */
 export const decode = (tool: Tool.Info<any, any>, input: unknown, codemode = false) =>
-  decodeInput(tool, codemodeOverrides(tool, codemode)?.input ?? tool.input, input, { codemode, excess: false })
+  decodeInput(tool, codemodeOverrides(tool, codemode)?.input ?? tool.input, input, codemode)
 
 /**
- * A Code Mode program's input as it arrives, before plugin hooks: it also fails on keys a closed schema doesn't have,
- * such as a guessed `timeout`, which decoding would otherwise drop silently. Open schemas still accept extra keys.
+ * Fails a Code Mode call, after plugin hooks, on keys the program sent that decoding drops: keys a closed schema
+ * doesn't have, such as a guessed `timeout`, which would otherwise be ignored silently. Open schemas keep extra keys,
+ * so nothing is dropped, and keys only a hook added are left to the hook's author. Other issues are left to `decode`.
  */
-export const checkCodeMode = (tool: Tool.Info<any, any>, input: unknown) =>
-  decodeInput(tool, codemodeOverrides(tool, true)?.input ?? tool.input, input, { codemode: true, excess: true })
+export const checkCodeMode = (tool: Tool.Info<any, any>, input: unknown, sent: unknown) =>
+  Effect.gen(function* () {
+    const schema = codemodeOverrides(tool, true)?.input ?? tool.input
+    const result = yield* validateInput(schema, input)
+    if (result.issues) return
+    const unknown = dropped(input, result.value, sent, []).map((path) => ({ path, message: unknownKey }))
+    if (unknown.length === 0) return
+    return yield* new Tool.Error({ message: yield* formatCodeModeIssues(tool, schema, unknown, input) })
+  })
+
+// Paths of keys the program sent that are in `input` but missing from what it decoded to.
+const dropped = (
+  input: unknown,
+  decoded: unknown,
+  sent: unknown,
+  path: ReadonlyArray<PropertyKey>,
+): Array<Array<PropertyKey>> => {
+  if (Array.isArray(input) && Array.isArray(decoded) && Array.isArray(sent))
+    return input.flatMap((item, index) => dropped(item, decoded[index], sent[index], [...path, index]))
+  if (!isRecord(input) || !isRecord(decoded) || !isRecord(sent)) return []
+  return Object.keys(input)
+    .filter((key) => Object.hasOwn(sent, key))
+    .flatMap((key) =>
+      Object.hasOwn(decoded, key) ? dropped(input[key], decoded[key], sent[key], [...path, key]) : [[...path, key]],
+    )
+}
 
 /** A tool's result checked against its direct or Code Mode output schema, with its content normalized. */
 export const settle = (tool: Tool.Info<any, any>, result: Tool.Result, codemode = false) =>
@@ -143,38 +166,40 @@ const decodeInput = (
   tool: Pick<Tool.Info, "name" | "options">,
   schema: Tool.ValueSchema<any>,
   value: unknown,
-  options: { readonly codemode: boolean; readonly excess: boolean },
+  codemode: boolean,
 ) =>
   Effect.gen(function* () {
-    const result = yield* validateInput(schema, value, options.excess)
+    const result = yield* validateInput(schema, value)
     if (!result.issues) return result.value
-    if (!options.codemode)
-      return yield* new Tool.Error({ message: formatInputIssues(effectiveName(tool), result.issues, value) })
-    // A program sees only the error, so name the input it should have sent.
-    const { jsonSchemaToTypeScript } = yield* Effect.promise(() => import("@opencode/codemode"))
     return yield* new Tool.Error({
-      message: formatInputIssues(
-        effectiveName(tool),
-        result.issues,
-        value,
-        jsonSchemaToTypeScript(inputJsonSchema(schema)),
-      ),
+      message: codemode
+        ? yield* formatCodeModeIssues(tool, schema, result.issues, value)
+        : formatInputIssues(effectiveName(tool), result.issues, value),
     })
   })
+
+// A program sees only the error, so it also names the input the program should have sent.
+const formatCodeModeIssues = (
+  tool: Pick<Tool.Info, "name" | "options">,
+  schema: Tool.ValueSchema<any>,
+  issues: ReadonlyArray<StandardSchemaV1.Issue>,
+  value: unknown,
+) =>
+  Effect.promise(() => import("@opencode/codemode")).pipe(
+    Effect.map((codemode) =>
+      formatInputIssues(effectiveName(tool), issues, value, codemode.jsonSchemaToTypeScript(inputJsonSchema(schema))),
+    ),
+  )
 
 const validateInput = (
   schema: Tool.ValueSchema<any>,
   value: unknown,
-  excess: boolean,
 ): Effect.Effect<StandardSchemaV1.Result<unknown>> => {
   if (isStandardSchema(schema)) return validateStandard(schema, value)
   return Effect.gen(function* () {
     const codec = Schema.isSchema(schema) ? schema : codecFor(schema)
     if (codec === undefined) return { value }
-    return yield* Schema.decodeUnknownEffect(codec)(value, {
-      errors: "all",
-      ...(excess ? { onExcessProperty: "error" as const } : {}),
-    }).pipe(
+    return yield* Schema.decodeUnknownEffect(codec)(value, { errors: "all" }).pipe(
       Effect.match({
         onFailure: (error) => formatEffectIssues(error.issue),
         onSuccess: (value) => ({ value }),

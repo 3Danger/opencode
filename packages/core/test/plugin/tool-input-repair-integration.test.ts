@@ -278,7 +278,7 @@ it.effect("repairs nested Code Mode calls against the Code Mode input schema", (
         type: "tool-call",
         id: "call-codemode-dynamic",
         name: "execute",
-        input: { code: 'return await tools.inspect({ count: "3", detail: "true", extra: true })' },
+        input: { code: 'return await tools.inspect({ count: "3", detail: "true" })' },
       },
     })
     const direct = yield* registry.snapshot(undefined, { tools: { direct: new Set(["inspect"]) } })

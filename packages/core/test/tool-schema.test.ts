@@ -472,13 +472,25 @@ test("Code Mode calls reject unknown keys only on closed schemas and name the ex
     execute: (input) => Effect.succeed({ content: JSON.stringify(input) }),
   }
 
-  expect(await Effect.runPromise(Effect.flip(checkCodeMode(closed, { command: "ls", timeout: 5 })))).toEqual(
+  expect(
+    await Effect.runPromise(
+      Effect.flip(checkCodeMode(closed, { command: "ls", timeout: 5 }, { command: "ls", timeout: 5 })),
+    ),
+  ).toEqual(
     new Tool.Error({
       message:
         'Invalid arguments for tool "closed":\n- timeout: Unknown key, not in the tool\'s signature\n\nExpected input: { command: string; workdir?: string }\n\nArguments provided:\n{\n  "command": "ls",\n  "timeout": 5\n}\n\nUpdate the arguments and call the tool again.',
     }),
   )
-  expect(await Effect.runPromise(checkCodeMode(open, { per_page: 5 }))).toEqual({ per_page: 5 })
+  // Open schemas keep extra keys, and a key only a plugin hook added is not the program's to fix.
+  expect(await Effect.runPromise(checkCodeMode(open, { per_page: 5 }, { per_page: 5 }))).toBeUndefined()
+  expect(await Effect.runPromise(checkCodeMode(closed, { command: "ls", count: 1 }, { command: "ls" }))).toBeUndefined()
+  // A type error on one member of a union is left to decoding, not reported as another member's unknown key.
+  const union: Info = {
+    ...closed,
+    input: Schema.Union([Schema.Struct({ path: Schema.String }), Schema.Struct({ url: Schema.String })]),
+  }
+  expect(await Effect.runPromise(checkCodeMode(union, { path: 1 }, { path: 1 }))).toBeUndefined()
 })
 
 test("raw JSON schemas resolve draft-07 definitions", async () => {

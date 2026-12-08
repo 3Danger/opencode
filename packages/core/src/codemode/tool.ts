@@ -26,7 +26,7 @@ import { Clock, Context, Deferred, Duration, Effect, Exit, Fiber, Option, Ref, S
 import { App } from "../app.js"
 import type { SessionSchema } from "../session/schema.js"
 import { toSessionError } from "../session/to-session-error.js"
-import { checkCodeMode, definition, normalizedName } from "../tool/runtime.js"
+import { definition, normalizedName } from "../tool/runtime.js"
 import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
 import { FileMutation } from "../file-mutation.js"
@@ -1269,9 +1269,7 @@ export function inventoryTools(inventory: Inventory) {
       (codemodeOverrides(registration) === undefined ? inventory.definitions?.get(name) : undefined) ??
       definition(registration, true)
     const execute = (input: unknown, context: Tool.ToolContext) =>
-      checkCodeMode(registration, input).pipe(
-        Effect.andThen(Run.use((run) => run.executeTool(name, registration, input, context))),
-      )
+      Run.use((run) => run.executeTool(name, registration, input, context))
     const idempotent = codeModeIdempotent(registration)
     const durable = durablePhases(registration.execute)
     // Without a registry runner there is nothing to start, settle or cancel the work through.
@@ -1293,10 +1291,7 @@ export function inventoryTools(inventory: Inventory) {
       execute:
         durable !== undefined
           ? Tool.durable({
-              start: (input, { key }) =>
-                checkCodeMode(registration, input).pipe(
-                  Effect.andThen(phase((runner) => runner.start(name, registration, input, key))),
-                ),
+              start: (input, { key }) => phase((runner) => runner.start(name, registration, input, key)),
               wait: (data, { key }) => phase((runner) => runner.wait(name, registration, data, key)),
               cancel: (data) => phase((runner) => runner.cancel(name, registration, data)),
             })

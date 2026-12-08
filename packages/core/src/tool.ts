@@ -55,6 +55,7 @@ import { SessionMessage } from "./session/message.js"
 import { SessionSchema } from "./session/schema.js"
 import { State } from "./state.js"
 import {
+  checkCodeMode,
   decode,
   defaultCodeMode,
   definition,
@@ -377,6 +378,7 @@ const layer = Layer.effect(
       const selected = event.tool === name ? tool : tools.get(event.tool)
       // A recorded tool may be missing after a handoff; that yields "Tool is not available" like any missing tool.
       if (!selected) return yield* new Tool.Error({ message: `Tool is not available for this request: ${event.tool}` })
+      if (context.codemode === true) yield* checkCodeMode(selected, event.input, input)
       // Only an idempotent call runs again after a suspend, and a redirect may pick a tool that must not run again, so
       // only the call's own idempotent outcome is kept. Anything else fires the hook again on a re-run.
       if (recorded === undefined && event.tool === name && CodeModeTool.codeModeIdempotent(selected))
@@ -456,6 +458,7 @@ const layer = Layer.effect(
             // A renamed call to a missing tool fails as it does on dev, before the after hook.
             if (!selected)
               return yield* new Tool.Error({ message: `Tool is not available for this request: ${event.tool}` })
+            yield* checkCodeMode(selected, event.input, input)
             // A rename runs the other tool directly, as a direct call does. Its result is saved whole, so `wait`
             // returns it without reconnecting: a renamed call need not survive a suspend.
             if (event.tool !== name) {
