@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Cause, Effect, Schema } from "effect"
-import { CodeMode, Extension, Host, Tool, toolError } from "../src/index.js"
+import { CodeMode, Extension, Host, searchSignature, Tool, toolError } from "../src/index.js"
 
 /** Every tool a search result shows, in order. */
 const resultPaths = (value: unknown) => {
@@ -1407,7 +1407,7 @@ describe("CodeMode public contract", () => {
     }
   })
 
-  test("an empty or wordless query finds nothing, and a namespace lists its tools by path", async () => {
+  test("a wordless query finds nothing, and a namespace lists its tools by path", async () => {
     const simple = (description: string) =>
       Tool.make({
         description,
@@ -1423,7 +1423,7 @@ describe("CodeMode public contract", () => {
       },
     })
     const empty = { matches: [], more: [], remaining: 0, next: null }
-    for (const input of ["{}", '"?!"', '{ query: "  " }', ""]) {
+    for (const input of ['"?!"', '{ query: "?!", limit: 2 }']) {
       expect(await Effect.runPromise(runtime.execute(`return search(${input})`))).toMatchObject({
         ok: true,
         value: empty,
@@ -1629,6 +1629,12 @@ describe("search results", () => {
     return result.value as Result
   }
 
+  test("the advertised signature is rendered from the request and result schemas", () => {
+    expect(searchSignature).toBe(
+      'search(...requests: Array<string | { query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" }>): Promise<{ matches: Array<{ path: string; description: string; signature: string }>; more: Array<{ path: string; description: string; call: string }>; remaining: number; next: { query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" } | null }>',
+    )
+  })
+
   test("following next reaches every tool of a large namespace once, each page within 12 KiB", async () => {
     for (const first of [{ namespace: "big" }, { namespace: "big", detail: "params" }]) {
       const seen: Array<string> = []
@@ -1663,8 +1669,8 @@ describe("search results", () => {
     expect(medium.names).toBeUndefined()
   })
 
-  test("a close spelling resolves a namespace, and an unknown one suggests others", async () => {
-    expect(await search('"slak"')).toMatchObject({
+  test("a namespace field resolves close spellings and suggests others; a bare word only resolves exactly", async () => {
+    expect(await search('{ namespace: "slak" }')).toMatchObject({
       matches: [{ path: "tools.slack.list_channels" }, { path: "tools.slack.send_message" }],
       resolvedNamespace: { requested: "slak", matched: "slack" },
     })
@@ -1675,6 +1681,20 @@ describe("search results", () => {
       next: null,
       didYouMean: ["github"],
     })
+    // A word close to a namespace's name is searched as a word.
+    expect((await search('"slak"')).resolvedNamespace).toBeUndefined()
+    expect((await search('"SLACK"')).matches).toHaveLength(2)
+  })
+
+  test("an empty request lists the namespaces", async () => {
+    for (const args of ["", "{}", '""'])
+      expect(await search(args)).toEqual({
+        matches: [],
+        more: [],
+        names: ["big", "github", "medium", "slack"],
+        remaining: 0,
+        next: null,
+      })
   })
 
   test("a misspelled tool path suggests the closest tools", async () => {

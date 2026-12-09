@@ -7,7 +7,7 @@ import { CodeModeCatalog } from "./catalog.js"
 
 // The measured description of `search` results. Models react to field names: keep `signature` and `call`.
 const searchUsage =
-  '`search(...)` takes tool paths or bare tool names, namespaces (`"ns"`, close spellings resolve) or `{ query, namespace?, limit?, offset?, detail? }`, several at once (merged into one result of the same shape), and returns compact JSON `{ matches, more, remaining, next }`: `matches` are `{ path, description, signature }` with full TypeScript signatures (the 2 best of 6 matches, every tool of a small namespace, an exact path), `more` are `{ path, description, call }` with a short call form listing every parameter name (`tools.ns.tool({ a, b? })`); a large namespace lists 15 tools in `more`, then only their names in `names`, and `{ namespace, detail: "params" }` lists all of its tools, paged by `next`.'
+  '`search(...)` takes tool paths or bare tool names, namespaces (`"ns"`; `{ namespace }` also resolves close spellings) or `{ query, namespace?, limit?, offset?, detail? }`, several at once (merged into one result of the same shape), and returns compact JSON `{ matches, more, remaining, next }`: `matches` are `{ path, description, signature }` with full TypeScript signatures (the 2 best of 6 matches, every tool of a small namespace, an exact path), `more` are `{ path, description, call }` with a short call form listing every parameter name (`tools.ns.tool({ a, b? })`); a large namespace lists 15 tools in `more`, then only their names in `names`, and `{ namespace, detail: "params" }` lists all of its tools, paged by `next`.'
 
 // prettier-ignore
 const prompt = (hasMoreTools: boolean) => `# Code Mode

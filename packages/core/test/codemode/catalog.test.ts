@@ -304,7 +304,7 @@ describe("CodeModeInstructions.render", () => {
     expect(partial).toContain("returns compact JSON `{ matches, more, remaining, next }`")
     expect(partial).toContain("- search(...requests: Array<string | {")
     expect(partial).toContain(
-      'detail?: "params" }>): Promise<{ matches: Array<{ path: string, description: string, signature: string }>',
+      'detail?: "params" }>): Promise<{ matches: Array<{ path: string; description: string; signature: string }>',
     )
     expect(partial).not.toContain("tools.orders.lookup(input:")
   })

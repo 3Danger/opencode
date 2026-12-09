@@ -353,10 +353,13 @@ function firstLine(text: string): string {
 
 // Search calls arrive as `{ requests: [...] }`; older sessions stored a single `{ query?, namespace? }`. A row shows the
 // first request.
-function searchDisplayInput(input: Record<string, JsonValue>): Record<string, JsonValue> {
+function searchDisplayInput(input: Record<string, JsonValue>) {
   if (!Array.isArray(input.requests)) return input
+
   const first = input.requests[0]
+
   if (Predicate.isString(first)) return { query: first }
+
   return isJsonObject(first) ? first : {}
 }
 
