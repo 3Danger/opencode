@@ -57,6 +57,12 @@ const Response = Schema.Struct({
     words: Schema.optional(Schema.Array(TranscriptWord)),
     language: Schema.optional(Schema.String),
     durationSeconds: Schema.optional(Schema.Number),
+    usage: Schema.optional(
+      Schema.Struct({
+        seconds: Schema.optional(Schema.Number),
+        costUsd: Schema.optional(Schema.Number),
+      }),
+    ),
   }),
 }).annotate({ identifier: "TranscriptionResponse" })
 

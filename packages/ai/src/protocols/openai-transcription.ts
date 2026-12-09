@@ -234,10 +234,12 @@ const usage = (value: Transcript["usage"]) => {
   if (value === null || typeof value !== "object") return undefined
   const record = value as Record<string, unknown>
   const seconds = typeof record.seconds === "number" ? record.seconds : undefined
+  const usd = typeof record.cost === "number" ? record.cost : undefined
+  const cost = usd === undefined ? undefined : { usd, source: "provider" as const }
   if (record.type !== "tokens" && seconds !== undefined)
-    return new Usage({ audio: { input: { seconds } }, native: { openai: record } })
+    return new Usage({ audio: { input: { seconds } }, ...(cost === undefined ? {} : { cost }), native: { openai: record } })
   if (record.type === "duration" && seconds !== undefined)
-    return new Usage({ audio: { input: { seconds } }, native: { openai: record } })
+    return new Usage({ audio: { input: { seconds } }, ...(cost === undefined ? {} : { cost }), native: { openai: record } })
   const number = (key: string) => (typeof record[key] === "number" ? (record[key] as number) : undefined)
   const details = record.input_token_details
   return new Usage({

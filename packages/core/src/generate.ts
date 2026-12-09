@@ -45,6 +45,11 @@ export interface TranscriptionInput {
 
 export interface TranscriptionResult {
   readonly text: string
+  /** What the provider metered for this clip, when it reports it. */
+  readonly usage?: {
+    readonly seconds?: number
+    readonly costUsd?: number
+  }
   readonly segments?: ReadonlyArray<{
     readonly text: string
     readonly startSeconds: number
@@ -234,8 +239,13 @@ export const layer = Layer.effect(
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
         )
+      const seconds = response.usage?.audio?.input?.seconds
+      const costUsd = response.usage?.cost?.usd
       return {
         text: response.text,
+        ...(seconds === undefined && costUsd === undefined
+          ? {}
+          : { usage: { ...(seconds === undefined ? {} : { seconds }), ...(costUsd === undefined ? {} : { costUsd }) } }),
         ...(response.segments === undefined ? {} : { segments: response.segments }),
         ...(response.words === undefined ? {} : { words: response.words }),
         ...(response.language === undefined ? {} : { language: response.language }),

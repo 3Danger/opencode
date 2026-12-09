@@ -971,6 +971,7 @@ export type TranscriptionResponse = {
     words?: Array<TranscriptionWord> | undefined
     language?: string | undefined
     durationSeconds?: number | undefined
+    usage?: { seconds?: number | undefined; costUsd?: number | undefined } | undefined
   }
 }
 

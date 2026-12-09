@@ -1633,6 +1633,7 @@ export type ExperimentalTranscriptionCreateOutput = {
     | undefined
   readonly language?: string | undefined
   readonly durationSeconds?: number | undefined
+  readonly usage?: { readonly seconds?: number | undefined; readonly costUsd?: number | undefined } | undefined
 }
 export type ExperimentalTranscriptionCreateOperation<E = never> = (
   input: ExperimentalTranscriptionCreateInput,
