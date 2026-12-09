@@ -1,11 +1,11 @@
 import type { Effect, Stream } from "effect"
-import type { Client, Poll, RunOptions } from "../src/index.js"
+import type { Client, Poll, PromiseRequest, RunOptions } from "../src/index.js"
 import type { ai } from "../src/effect.js"
 
 // The Promise `ai` mirrors the Effect `ai`: same namespaces, methods, arguments and results. The only allowed differences
 // are `RunOptions` (`signal`, `middleware`) in place of the Effect-typed `http` middleware and `webSocket` executor on
-// the options bag, polling in milliseconds instead of `Duration`, Promise for Effect and AsyncIterable for Stream (in
-// results and arguments).
+// the options bag, polling and request `http` time limits in milliseconds instead of `Duration`, Promise for Effect
+// and AsyncIterable for Stream (in results and arguments).
 
 type Equal<A, B> = [A, B] extends [B, A] ? true : false
 type Assert<T extends Record<string, true>> = T
@@ -30,6 +30,9 @@ type Signatures<F> = F extends {
 type Positional<P> = P extends readonly [infer A, ...infer Rest]
   ? [Iterated<WithoutRunOptions<A>>, ...Positional<Rest>]
   : []
+// The Promise side takes and builds requests with `http` time limits in milliseconds.
+type Milliseconds<T> = T extends { readonly http?: unknown } ? PromiseRequest<T> : T
+type MillisecondArgs<P> = { readonly [K in keyof P]: Milliseconds<P[K]> }
 type Iterated<T> = T extends Stream.Stream<infer A, infer _E, infer _R> ? AsyncIterable<A> : T
 // Paired with its keys: an options bag of optional fields is otherwise assignable to `{}` and back.
 type Options<P> = P extends readonly [unknown, ...infer Rest]
@@ -53,7 +56,7 @@ type Promised<R> =
 type EffectShape<F> =
   Signatures<F> extends infer S
     ? S extends [infer A, infer R]
-      ? [Positional<A>, Options<A>, Promised<R>]
+      ? [Positional<MillisecondArgs<A>>, Options<A>, Milliseconds<Promised<R>>]
       : never
     : never
 type PromiseShape<F> =

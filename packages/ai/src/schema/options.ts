@@ -51,13 +51,9 @@ export type NativeMetadata = Schema.Schema.Type<typeof NativeMetadata>
 export const mergeNativeOptions = (...items: ReadonlyArray<NativeOptions | undefined>): NativeOptions | undefined =>
   mergeJsonRecords(...items)
 
-/** Decodes milliseconds for an HTTP timeout, or `false` to disable it, such as a config value. */
+/** Milliseconds for an HTTP timeout, or `false` to disable it. */
 export const HttpTimeout = Schema.Union([Schema.Number.check(Schema.isGreaterThan(0)), Schema.Literal(false)])
-/**
- * An HTTP time limit, or `false` to disable it. The Effect API takes any `Duration.Input`, where a number is
- * milliseconds; the Promise API takes milliseconds.
- */
-export type HttpTimeout<Time = Duration.Input> = Time | false
+export type HttpTimeout = Schema.Schema.Type<typeof HttpTimeout>
 
 /** Applied to `timeout.headers` when a request leaves it unset. */
 export const DEFAULT_HTTP_TIMEOUT_MS = 300_000
@@ -79,18 +75,21 @@ export interface ClientTls {
   readonly passphrase?: string
 }
 
-/** Per-phase time limits. */
+/**
+ * Per-phase time limits, each `false` to disable it. The Effect API takes any `Duration.Input`, where a number is
+ * milliseconds; the Promise API takes milliseconds.
+ */
 export interface TimeoutConfig<Time = Duration.Input> {
   /** The whole request, from send until the response completes. Unbounded when unset. */
-  readonly total?: HttpTimeout<Time>
+  readonly total?: Time | false
   /** Until response headers arrive. */
-  readonly headers?: HttpTimeout<Time>
+  readonly headers?: Time | false
   /** Between streamed response chunks once headers have arrived. */
-  readonly chunk?: HttpTimeout<Time>
+  readonly chunk?: Time | false
 }
 
 /** A limit for the whole request, `false` to disable it, or per-phase limits. */
-export type RequestTimeout<Time = Duration.Input> = HttpTimeout<Time> | TimeoutConfig<Time>
+export type RequestTimeout<Time = Duration.Input> = Time | false | TimeoutConfig<Time>
 
 /** Per-phase limits decoded from a `RequestTimeout`, defaults applied; a disabled phase is `Duration.infinity`. */
 export interface Timeouts {
@@ -112,6 +111,14 @@ export interface HttpOptions<Time = Duration.Input> {
   readonly encoding?: RequestEncoding
   /** Client certificate presented to HTTPS endpoints that request one (mutual TLS). */
   readonly tls?: ClientTls
+}
+
+/** The HTTP option types with their time limits as `Time`, for an API to narrow from one definition. */
+export interface HttpOptionTypes<Time> {
+  readonly timeout: RequestTimeout<Time>
+  readonly timeoutConfig: TimeoutConfig<Time>
+  readonly options: HttpOptions<Time>
+  readonly request: RequestHttpOptions<Time>
 }
 
 /** HTTP settings for one request. */
@@ -154,7 +161,7 @@ export const decodeTimeouts = (timeout: RequestTimeout | undefined): Timeouts =>
   }
 }
 
-const decodeTimeout = (timeout: HttpTimeout | undefined, fallback: Duration.Duration) => {
+const decodeTimeout = (timeout: Duration.Input | false | undefined, fallback: Duration.Duration) => {
   if (timeout === undefined) return fallback
   if (timeout === false) return Duration.infinity
   return Duration.fromInputUnsafe(timeout)
