@@ -116,6 +116,7 @@
     "./providers/openai/embeddings": "./src/providers/openai/embeddings.ts",
     "./providers/openai/images": "./src/providers/openai/images.ts",
     "./providers/openai/responses": "./src/providers/openai/responses.ts",
+    "./providers/openai/transcriptions": "./src/providers/openai/transcriptions.ts",
     "./providers/opencode": "./src/providers/opencode.ts",
     "./providers/opencode/decisions": "./src/providers/opencode/decisions.ts",
     "./providers/opencode/transcriptions": "./src/providers/opencode/transcriptions.ts",

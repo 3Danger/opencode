@@ -54,19 +54,6 @@ const Segment = Schema.Struct({
   speaker: Schema.optional(Schema.String),
 })
 
-const NativeUsage = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("tokens"),
-    input_tokens: Schema.optional(Schema.Number),
-    output_tokens: Schema.optional(Schema.Number),
-    total_tokens: Schema.optional(Schema.Number),
-    input_token_details: Schema.optional(
-      Schema.Struct({ audio_tokens: Schema.optional(Schema.Number), text_tokens: Schema.optional(Schema.Number) }),
-    ),
-  }),
-  Schema.Struct({ type: Schema.Literal("duration"), seconds: Schema.Number }),
-])
-
 const transcriptFields = {
   text: Schema.String,
   language: Schema.optional(Schema.String),
@@ -76,7 +63,8 @@ const transcriptFields = {
   words: Schema.optional(
     Schema.Array(Schema.Struct({ word: Schema.String, start: Schema.Number, end: Schema.Number })),
   ),
-  usage: Schema.optional(NativeUsage),
+  // Gateways (OpenRouter) report `{ seconds, cost }` without OpenAI's `type`; parse it loosely.
+  usage: Schema.optional(Schema.Unknown),
 }
 
 const EVENT_TYPES = new Set(["transcript.text.delta", "transcript.text.segment", "transcript.text.done", "error"])
@@ -131,10 +119,12 @@ interface Capabilities {
 const TRANSCRIBE: Capabilities = { stream: true, timestamps: [], diarize: false, languageField: "language" }
 
 const capabilities = (model: string): Capabilities => {
-  if (model.startsWith("whisper")) return { ...TRANSCRIBE, stream: false, timestamps: ["segment", "word"] }
+  // Gateways prefix the provider (`openai/whisper-1`); the API model name starts after the last slash.
+  const id = model.slice(model.lastIndexOf("/") + 1)
+  if (id.startsWith("whisper")) return { ...TRANSCRIBE, stream: false, timestamps: ["segment", "word"] }
   if (model.includes("diarize")) return { ...TRANSCRIBE, timestamps: ["segment"], diarize: true }
   // `gpt-transcribe` replaces `language` with `languages[]` and rejects both together.
-  if (model.startsWith("gpt-transcribe")) return { ...TRANSCRIBE, languageField: "languages" }
+  if (id.startsWith("gpt-transcribe")) return { ...TRANSCRIBE, languageField: "languages" }
   return TRANSCRIBE
 }
 
@@ -241,15 +231,26 @@ const step = (state: State, frame: Frame) =>
     : decodeTranscript(frame.document).pipe(Effect.map((transcript) => [{ ...state, transcript }, []] as const))
 
 const usage = (value: Transcript["usage"]) => {
-  if (value === undefined) return undefined
-  if (value.type === "duration")
-    return new Usage({ audio: { input: { seconds: value.seconds } }, native: { openai: value } })
+  if (value === null || typeof value !== "object") return undefined
+  const record = value as Record<string, unknown>
+  const seconds = typeof record.seconds === "number" ? record.seconds : undefined
+  if (record.type !== "tokens" && seconds !== undefined)
+    return new Usage({ audio: { input: { seconds } }, native: { openai: record } })
+  if (record.type === "duration" && seconds !== undefined)
+    return new Usage({ audio: { input: { seconds } }, native: { openai: record } })
+  const number = (key: string) => (typeof record[key] === "number" ? (record[key] as number) : undefined)
+  const details = record.input_token_details
   return new Usage({
-    inputTokens: value.input_tokens,
-    outputTokens: value.output_tokens,
-    totalTokens: value.total_tokens,
-    audio: ProviderShared.tokenFlow(value.input_token_details?.audio_tokens, undefined),
-    native: { openai: value },
+    inputTokens: number("input_tokens"),
+    outputTokens: number("output_tokens"),
+    totalTokens: number("total_tokens"),
+    audio: ProviderShared.tokenFlow(
+      details !== null && typeof details === "object"
+        ? (details as Record<string, unknown>).audio_tokens as number | undefined
+        : undefined,
+      undefined,
+    ),
+    native: { openai: record },
   })
 }
 

@@ -130,6 +130,7 @@ const builtins = new Map<string, () => Promise<unknown>>([
   ["@opencode/ai/providers/openai/responses", () => import("@opencode/ai/providers/openai/responses")],
   ["@opencode/ai/providers/openai/images", () => import("@opencode/ai/providers/openai/images")],
   ["@opencode/ai/providers/openai/embeddings", () => import("@opencode/ai/providers/openai/embeddings")],
+  ["@opencode/ai/providers/openai/transcriptions", () => import("@opencode/ai/providers/openai/transcriptions")],
   ["@opencode/ai/providers/openai-compatible", () => import("@opencode/ai/providers/openai-compatible")],
   [
     "@opencode/ai/providers/openai-compatible/responses",
@@ -145,10 +146,15 @@ const builtins = new Map<string, () => Promise<unknown>>([
     () => import("@opencode/ai/providers/openai-compatible/embeddings"),
   ],
   [
+    "@opencode/ai/providers/openai-compatible/transcriptions",
+    () => import("@opencode/ai/providers/openai-compatible/transcriptions"),
+  ],
+  [
     "@opencode/ai/providers/openai-compatible-responses",
     () => import("@opencode/ai/providers/openai-compatible-responses"),
   ],
   ["@opencode/ai/providers/opencode/decisions", () => import("@opencode/ai/providers/opencode/decisions")],
+  ["@opencode/ai/providers/opencode/transcriptions", () => import("@opencode/ai/providers/opencode/transcriptions")],
   ["@opencode/ai/providers/openrouter", () => import("@opencode/ai/providers/openrouter")],
   ["@opencode/ai/providers/openrouter/decisions", () => import("@opencode/ai/providers/openrouter/decisions")],
   ["@opencode/ai/providers/openrouter/embeddings", () => import("@opencode/ai/providers/openrouter/embeddings")],
