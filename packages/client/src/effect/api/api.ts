@@ -1603,6 +1603,7 @@ export interface ExperimentalGenerateApi<E = never> {
 }
 
 export type ExperimentalTranscriptionCreateInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
   readonly model: Model.Ref
   readonly audio: { readonly data: string; readonly mime: string }
   readonly language?: string | undefined

@@ -1096,6 +1096,7 @@ const EndpointExperimentalTranscriptionCreate =
   (raw: RawClient["server.transcription"]) => (input: ExperimentalTranscriptionCreateInput) =>
     preserveEffect<ExperimentalTranscriptionCreateOutput>()(
       raw["transcription.create"]({
+        query: { location: input["location"] },
         payload: {
           model: input["model"],
           audio: input["audio"],

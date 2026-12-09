@@ -1,6 +1,7 @@
 import { Model } from "@opencode/schema/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { LocationQuery, locationQueryOpenApi } from "./location.js"
 import {
   InvalidRequestError,
   LocationNotFoundError,
@@ -61,15 +62,18 @@ const Response = Schema.Struct({
 
 export const TranscriptionGroup = HttpApiGroup.make("server.transcription").add(
   HttpApiEndpoint.post("transcription.create", "/api/experimental/transcription", {
+    query: LocationQuery,
     payload: Request,
     success: Response,
     error: errors,
-  }).annotateMerge(
-    OpenApi.annotations({
-      identifier: "experimental.transcription.create",
-      summary: "Transcribe audio",
-      description:
-        "Transcribe one audio clip with a transcription model using the server's provider credentials. Stateless: nothing is stored.",
-    }),
-  ),
+  })
+    .annotateMerge(locationQueryOpenApi)
+    .annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.transcription.create",
+        summary: "Transcribe audio",
+        description:
+          "Transcribe one audio clip with a transcription model using the server's provider credentials. Stateless: nothing is stored.",
+      }),
+    ),
 )

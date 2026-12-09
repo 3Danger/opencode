@@ -1353,6 +1353,7 @@ export function make(options: ClientOptions) {
             {
               method: "POST",
               path: `/api/experimental/transcription`,
+              query: { location: input["location"] },
               body: {
                 model: input["model"],
                 audio: input["audio"],

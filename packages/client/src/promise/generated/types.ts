@@ -4614,6 +4614,7 @@ export type ExperimentalGenerateDecisionsInput = {
 export type ExperimentalGenerateDecisionsOutput = GenerateDecisionsResponse["data"]
 
 export type ExperimentalTranscriptionCreateInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
   readonly model: { readonly id: string; readonly providerID: string; readonly variant?: string }
   readonly audio: { readonly data: string; readonly mime: string }
   readonly language?: string | null | undefined
