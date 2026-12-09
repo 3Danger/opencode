@@ -123,6 +123,8 @@ import type {
   ExperimentalGenerateVideoGetOutput,
   ExperimentalGenerateDecisionsInput,
   ExperimentalGenerateDecisionsOutput,
+  ExperimentalTranscriptionCreateInput,
+  ExperimentalTranscriptionCreateOutput,
   ExperimentalVoiceModelsOutput,
   ExperimentalVoiceSessionInput,
   ExperimentalVoiceSessionOutput,
@@ -1338,6 +1340,28 @@ export function make(options: ClientOptions) {
               method: "POST",
               path: `/api/experimental/generate/decisions`,
               body: { model: input["model"], input: input["input"], questions: input["questions"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 422, 502, 503],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+      },
+      transcription: {
+        create: (input: ExperimentalTranscriptionCreateInput, requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalTranscriptionCreateOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/transcription`,
+              body: {
+                model: input["model"],
+                audio: input["audio"],
+                language: input["language"],
+                prompt: input["prompt"],
+                timestamps: input["timestamps"],
+                diarize: input["diarize"],
+                speakers: input["speakers"],
+              },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 422, 502, 503],
               empty: false,

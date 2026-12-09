@@ -129,6 +129,8 @@ import type {
   ExperimentalGenerateVideoGetOutput,
   ExperimentalGenerateDecisionsInput,
   ExperimentalGenerateDecisionsOutput,
+  ExperimentalTranscriptionCreateInput,
+  ExperimentalTranscriptionCreateOutput,
   ExperimentalVoiceModelsOutput,
   ExperimentalVoiceSessionInput,
   ExperimentalVoiceSessionOutput,
@@ -1088,6 +1090,29 @@ const adaptGroupExperimentalGenerate = (raw: RawClient["server.generate"]) => ({
   image: EndpointExperimentalGenerateImage(raw),
   video: { create: EndpointExperimentalGenerateVideoCreate(raw), get: EndpointExperimentalGenerateVideoGet(raw) },
   decisions: EndpointExperimentalGenerateDecisions(raw),
+})
+
+const EndpointExperimentalTranscriptionCreate =
+  (raw: RawClient["server.transcription"]) => (input: ExperimentalTranscriptionCreateInput) =>
+    preserveEffect<ExperimentalTranscriptionCreateOutput>()(
+      raw["transcription.create"]({
+        payload: {
+          model: input["model"],
+          audio: input["audio"],
+          language: input["language"],
+          prompt: input["prompt"],
+          timestamps: input["timestamps"],
+          diarize: input["diarize"],
+          speakers: input["speakers"],
+        },
+      }).pipe(
+        Effect.mapError(mapClientError),
+        Effect.map((value) => value.data),
+      ),
+    )
+
+const adaptGroupExperimentalTranscription = (raw: RawClient["server.transcription"]) => ({
+  create: EndpointExperimentalTranscriptionCreate(raw),
 })
 
 const EndpointExperimentalVoiceModels = (raw: RawClient["server.voice"]) => () =>
@@ -2407,6 +2432,7 @@ const adaptClient = (raw: RawClient) => {
       ...adaptGroupExperimental(raw["server.experimental"]),
       session: adaptGroupExperimentalSession(raw["server.session"]),
       generate: adaptGroupExperimentalGenerate(raw["server.generate"]),
+      transcription: adaptGroupExperimentalTranscription(raw["server.transcription"]),
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),

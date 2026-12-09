@@ -1602,6 +1602,45 @@ export interface ExperimentalGenerateApi<E = never> {
   readonly decisions: ExperimentalGenerateDecisionsOperation<E>
 }
 
+export type ExperimentalTranscriptionCreateInput = {
+  readonly model: Model.Ref
+  readonly audio: { readonly data: string; readonly mime: string }
+  readonly language?: string | undefined
+  readonly prompt?: string | undefined
+  readonly timestamps?: "none" | "segment" | "word" | undefined
+  readonly diarize?: boolean | undefined
+  readonly speakers?: number | undefined
+}
+export type ExperimentalTranscriptionCreateOutput = {
+  readonly text: string
+  readonly segments?:
+    | ReadonlyArray<{
+        readonly text: string
+        readonly startSeconds: number
+        readonly endSeconds: number
+        readonly speaker?: string | undefined
+      }>
+    | undefined
+  readonly words?:
+    | ReadonlyArray<{
+        readonly text: string
+        readonly startSeconds: number
+        readonly endSeconds: number
+        readonly speaker?: string | undefined
+        readonly confidence?: number | undefined
+      }>
+    | undefined
+  readonly language?: string | undefined
+  readonly durationSeconds?: number | undefined
+}
+export type ExperimentalTranscriptionCreateOperation<E = never> = (
+  input: ExperimentalTranscriptionCreateInput,
+) => Effect.Effect<ExperimentalTranscriptionCreateOutput, E>
+
+export interface ExperimentalTranscriptionApi<E = never> {
+  readonly create: ExperimentalTranscriptionCreateOperation<E>
+}
+
 export type ExperimentalVoiceModelsOutput = {
   readonly models: ReadonlyArray<{
     readonly model: string
@@ -3478,6 +3517,7 @@ export interface AppApi<E = never> {
   readonly experimental: ExperimentalApi<E> & {
     readonly session: ExperimentalSessionApi<E>
     readonly generate: ExperimentalGenerateApi<E>
+    readonly transcription: ExperimentalTranscriptionApi<E>
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>

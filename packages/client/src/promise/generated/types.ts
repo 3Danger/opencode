@@ -269,6 +269,21 @@ export type GenerateScoreAnswer = {
 
 export type GenerateErrorAnswer = { type: "error"; name: string; reason: string; message?: string }
 
+export type TranscriptionSegment = {
+  text: string
+  startSeconds: number
+  endSeconds: number
+  speaker?: string | undefined
+}
+
+export type TranscriptionWord = {
+  text: string
+  startSeconds: number
+  endSeconds: number
+  speaker?: string | undefined
+  confidence?: number | undefined
+}
+
 export type VoiceTransportType = "webrtc" | "websocket"
 
 export type VoiceWebRTCTransport = { type: "webrtc"; sdp: string }
@@ -947,6 +962,16 @@ export type GenerateChoiceAnswer = {
   choice: GenerateChoiceValue
   probabilities: Array<{ value: GenerateChoiceValue; probability: number }>
   confidence: number
+}
+
+export type TranscriptionResponse = {
+  data: {
+    text: string
+    segments?: Array<TranscriptionSegment> | undefined
+    words?: Array<TranscriptionWord> | undefined
+    language?: string | undefined
+    durationSeconds?: number | undefined
+  }
 }
 
 export type VoiceModel = {
@@ -4587,6 +4612,18 @@ export type ExperimentalGenerateDecisionsInput = {
 }
 
 export type ExperimentalGenerateDecisionsOutput = GenerateDecisionsResponse["data"]
+
+export type ExperimentalTranscriptionCreateInput = {
+  readonly model: { readonly id: string; readonly providerID: string; readonly variant?: string }
+  readonly audio: { readonly data: string; readonly mime: string }
+  readonly language?: string | null | undefined
+  readonly prompt?: string | null | undefined
+  readonly timestamps?: "none" | "segment" | "word" | null | undefined
+  readonly diarize?: boolean | null | undefined
+  readonly speakers?: number | null | undefined
+}
+
+export type ExperimentalTranscriptionCreateOutput = TranscriptionResponse["data"]
 
 export type ExperimentalVoiceModelsOutput = VoiceModelsResponse["data"]
 
