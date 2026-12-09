@@ -24,6 +24,7 @@ const generate = makeLocationNode({
               }),
             ),
           ),
+        transcription: () => Effect.die("unused"),
         image: () => Effect.die("unused"),
         decisions: () => Effect.die("unused"),
         video: {

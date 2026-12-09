@@ -33,6 +33,35 @@ export interface TextInput {
   readonly model?: Model.Ref
 }
 
+export interface TranscriptionInput {
+  readonly model: Model.Ref
+  readonly audio: { readonly data: string; readonly mime: string }
+  readonly language?: string
+  readonly prompt?: string
+  readonly timestamps?: "none" | "segment" | "word"
+  readonly diarize?: boolean
+  readonly speakers?: number
+}
+
+export interface TranscriptionResult {
+  readonly text: string
+  readonly segments?: ReadonlyArray<{
+    readonly text: string
+    readonly startSeconds: number
+    readonly endSeconds: number
+    readonly speaker?: string
+  }>
+  readonly words?: ReadonlyArray<{
+    readonly text: string
+    readonly startSeconds: number
+    readonly endSeconds: number
+    readonly speaker?: string
+    readonly confidence?: number
+  }>
+  readonly language?: string
+  readonly durationSeconds?: number
+}
+
 export interface VideoInput {
   readonly model: Model.Ref
   readonly prompt: string
@@ -117,6 +146,7 @@ export type Error =
 
 export interface Interface {
   readonly text: (input: TextInput) => Effect.Effect<string, Error>
+  readonly transcription: (input: TranscriptionInput) => Effect.Effect<TranscriptionResult, Error>
   readonly image: (input: ImageRequest) => Effect.Effect<ImageResult, Error>
   readonly decisions: (input: DecisionRequest) => Effect.Effect<DecisionResult, Error>
   /**
@@ -167,7 +197,7 @@ export const layer = Layer.effect(
 
     // A ref no model of this type has: another type's model (422) or no model at all (404).
     const missing = Effect.fnUntraced(function* (ref: Model.Ref, type: Model.Type) {
-      const other = (yield* models.available(["chat", "image", "video", "decision"])).find(
+      const other = (yield* models.available(["chat", "image", "video", "decision", "transcription"])).find(
         (model) => model.providerID === ref.providerID && model.id === ref.id,
       )
       if (other)
@@ -182,6 +212,35 @@ export const layer = Layer.effect(
         modelID: ref.id,
         message: `Model not found: ${ref.providerID}/${ref.id}`,
       })
+    })
+
+    const transcription = Effect.fn("Generate.transcription")(function* (input: TranscriptionInput) {
+      const model = yield* resolver
+        .resolveTranscription(input.model)
+        .pipe(Effect.mapError((error) => resolutionError(input.model, "transcription", error)))
+      if (!model) return yield* missing(input.model, "transcription")
+      const response = yield* ai.transcription
+        .generate({
+          model,
+          audio: Media.base64(input.audio.data, input.audio.mime),
+          language: input.language,
+          prompt: input.prompt,
+          timestamps: input.timestamps,
+          diarize: input.diarize,
+          speakers: input.speakers,
+        })
+        .pipe(
+          Effect.provideService(AI.Service, llm),
+          ModelRetry.retryOneShot,
+          Effect.mapError((error) => providerError(input.model, error)),
+        )
+      return {
+        text: response.text,
+        ...(response.segments === undefined ? {} : { segments: response.segments }),
+        ...(response.words === undefined ? {} : { words: response.words }),
+        ...(response.language === undefined ? {} : { language: response.language }),
+        ...(response.durationSeconds === undefined ? {} : { durationSeconds: response.durationSeconds }),
+      } satisfies TranscriptionResult
     })
 
     const image = Effect.fn("Generate.image")(function* (input: ImageRequest) {
@@ -301,6 +360,7 @@ export const layer = Layer.effect(
 
     return Service.of({
       text: (input) => credentials(runText(input)),
+      transcription: (input) => credentials(transcription(input)),
       image: (input) => credentials(image(input)),
       decisions: (input) => credentials(decisions(input)),
       video: {

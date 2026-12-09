@@ -8,6 +8,7 @@ import {
   ProviderConfigurationError,
   type DecisionModel,
   type ImageModel,
+  type TranscriptionModel,
   type VideoModel,
 } from "@opencode/ai/effect"
 import { Api, mergeTransport, ProviderShared, type ProviderPackage } from "@opencode/ai/internal"
@@ -155,6 +156,8 @@ export interface Interface {
   readonly resolveVideo: (ref: Ref) => Effect.Effect<VideoModel | undefined, MediaError>
   /** An enabled decision model by ref, or undefined when no decision model has that ref. */
   readonly resolveDecision: (ref: Ref) => Effect.Effect<DecisionModel | undefined, MediaError>
+  /** An enabled transcription model by ref, or undefined when no transcription model has that ref. */
+  readonly resolveTranscription: (ref: Ref) => Effect.Effect<TranscriptionModel | undefined, MediaError>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/ModelResolver") {}
@@ -349,7 +352,7 @@ const loadCatalogPackage = Effect.fn("ModelResolver.loadCatalogPackage")(functio
   return { resolved, configured, module, settings }
 })
 
-type MediaModel = ImageModel | VideoModel | DecisionModel
+type MediaModel = ImageModel | VideoModel | DecisionModel | TranscriptionModel
 
 /**
  * Builds an image, video or decision model from its catalog package. The entrypoint (`providers/<P>/images`) exports
@@ -608,6 +611,9 @@ export const layer = Layer.effect(
       }),
       resolveDecision: Effect.fn("ModelResolver.resolveDecision")(function* (ref) {
         return yield* loadMedia(ref, "decision")
+      }),
+      resolveTranscription: Effect.fn("ModelResolver.resolveTranscription")(function* (ref) {
+        return yield* loadMedia(ref, "transcription")
       }),
     })
   }),
