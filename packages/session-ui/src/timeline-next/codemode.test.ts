@@ -169,7 +169,10 @@ describe("Code Mode flattening in New timeline", () => {
       CODEMODE_SEARCH_TOOL,
       CODEMODE_SEARCH_TOOL,
     ])
-    expect(flat.parts.slice(-2).map((p) => p.content.state.input)).toEqual([{ query: "send mail" }, { namespace: "mail" }])
+    expect(flat.parts.slice(-2).map((p) => p.content.state.input)).toEqual([
+      { query: "send mail" },
+      { namespace: "mail" },
+    ])
     expect(resolveExecutePart([exec], "exec_norm:call:2")?.name).toBe("subagent")
   })
 
