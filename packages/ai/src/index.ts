@@ -3,7 +3,7 @@ import { fetchLayer, layerWith, middleware, withMiddleware, type Services } from
 import { Decision, type DecisionModel, type DecisionQuestions, type DecisionRequestInput } from "./decision.js"
 import { Embedding, type EmbeddingModel, type EmbeddingRequestInput } from "./embedding.js"
 import { type FetchMiddleware, fromFetch } from "./fetch-middleware.js"
-import type { JobOptions } from "./generation.js"
+import type { AwaitOptions, JobOptions } from "./generation.js"
 import { Image, type ImageModel, type ImageRequest, type ImageRequestInput } from "./image.js"
 import { Media } from "./promise-media.js"
 import {
@@ -85,16 +85,8 @@ export type AssetRunOptions = Omit<RunOptions, "middleware">
 type PromiseOptions<Options> = Options extends unknown ? Omit<Options, "http" | "webSocket"> & RunOptions : never
 
 /** How a queued generation is polled, in milliseconds. */
-export interface Poll {
-  /** Between status reads; 5000 by default. */
-  readonly interval?: number
-  /** For the whole wait; 600000 (10 minutes) by default. */
-  readonly timeout?: number
-}
-
-export interface GenerationAwaitOptions {
-  readonly poll?: Poll
-}
+export type GenerationAwaitOptions = AwaitOptions<number>
+export type Poll = NonNullable<GenerationAwaitOptions["poll"]>
 
 // Fails with `signal.reason` so aborted calls reject and aborted streams throw like `fetch`: an `AbortError` by default.
 const abortEffect = (signal: AbortSignal | undefined) =>

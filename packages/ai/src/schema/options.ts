@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Duration, Schema } from "effect"
 import { ModelID, ProviderID } from "./ids.js"
 import type { Api } from "../api.js"
 import { internal, view } from "../api-internal.js"
@@ -51,9 +51,13 @@ export type NativeMetadata = Schema.Schema.Type<typeof NativeMetadata>
 export const mergeNativeOptions = (...items: ReadonlyArray<NativeOptions | undefined>): NativeOptions | undefined =>
   mergeJsonRecords(...items)
 
-/** Milliseconds for an HTTP timeout, or `false` to disable it. */
+/** Decodes milliseconds for an HTTP timeout, or `false` to disable it, such as a config value. */
 export const HttpTimeout = Schema.Union([Schema.Number.check(Schema.isGreaterThan(0)), Schema.Literal(false)])
-export type HttpTimeout = Schema.Schema.Type<typeof HttpTimeout>
+/**
+ * An HTTP time limit, or `false` to disable it. The Effect API takes any `Duration.Input`, where a number is
+ * milliseconds; the Promise API takes milliseconds.
+ */
+export type HttpTimeout<Time = Duration.Input> = Time | false
 
 /** Applied to `timeout.headers` when a request leaves it unset. */
 export const DEFAULT_HTTP_TIMEOUT_MS = 300_000
@@ -75,25 +79,32 @@ export interface ClientTls {
   readonly passphrase?: string
 }
 
-/** Per-phase time limits in milliseconds. */
-export interface TimeoutConfig {
+/** Per-phase time limits. */
+export interface TimeoutConfig<Time = Duration.Input> {
   /** The whole request, from send until the response completes. Unbounded when unset. */
-  readonly total?: HttpTimeout
+  readonly total?: HttpTimeout<Time>
   /** Until response headers arrive. */
-  readonly headers?: HttpTimeout
+  readonly headers?: HttpTimeout<Time>
   /** Between streamed response chunks once headers have arrived. */
-  readonly chunk?: HttpTimeout
+  readonly chunk?: HttpTimeout<Time>
 }
 
-/** Milliseconds for the whole request, `false` to disable it, or per-phase limits. */
-export type RequestTimeout = HttpTimeout | TimeoutConfig
+/** A limit for the whole request, `false` to disable it, or per-phase limits. */
+export type RequestTimeout<Time = Duration.Input> = HttpTimeout<Time> | TimeoutConfig<Time>
+
+/** Per-phase limits decoded from a `RequestTimeout`, defaults applied; a disabled phase is `Duration.infinity`. */
+export interface Timeouts {
+  readonly total: Duration.Duration
+  readonly headers: Duration.Duration
+  readonly chunk: Duration.Duration
+}
 
 /** HTTP settings shared by requests, models and routes. */
-export interface HttpOptions {
+export interface HttpOptions<Time = Duration.Input> {
   /** Merged over the provider's headers; these win. */
   readonly headers?: Record<string, string>
   /** Applied to every HTTP request. */
-  readonly timeout?: RequestTimeout
+  readonly timeout?: RequestTimeout<Time>
   readonly query?: Record<string, string>
   /** Deep-merged over the provider-native JSON body. */
   readonly body?: Record<string, unknown>
@@ -104,7 +115,7 @@ export interface HttpOptions {
 }
 
 /** HTTP settings for one request. */
-export interface RequestHttpOptions extends HttpOptions {
+export interface RequestHttpOptions<Time = Duration.Input> extends HttpOptions<Time> {
   /** Sends this call through `fetch` instead of the client's HTTP executor. */
   readonly fetch?: typeof globalThis.fetch
 }
@@ -124,7 +135,35 @@ export interface BaseRequest<Model, Options = NativeOptions> {
 }
 
 export const timeoutConfig = (timeout: RequestTimeout | undefined): TimeoutConfig =>
-  typeof timeout === "object" ? timeout : { total: timeout }
+  isTimeoutConfig(timeout) ? timeout : { total: timeout }
+
+const DEFAULT_HTTP_TIMEOUT = Duration.millis(DEFAULT_HTTP_TIMEOUT_MS)
+const DEFAULT_CHUNK_TIMEOUT = Duration.millis(DEFAULT_CHUNK_TIMEOUT_MS)
+
+/** Decode a `RequestTimeout` into the `Duration` of each phase. Unlike headers and chunks, `total` has no default. */
+export const decodeTimeouts = (timeout: RequestTimeout | undefined): Timeouts => {
+  const config = timeoutConfig(timeout)
+  return {
+    total: decodeTimeout(config.total, Duration.infinity),
+    headers: decodeTimeout(config.headers, DEFAULT_HTTP_TIMEOUT),
+    chunk: decodeTimeout(config.chunk, DEFAULT_CHUNK_TIMEOUT),
+  }
+}
+
+const decodeTimeout = (timeout: HttpTimeout | undefined, fallback: Duration.Duration) => {
+  if (timeout === undefined) return fallback
+  if (timeout === false) return Duration.infinity
+  return Duration.fromInputUnsafe(timeout)
+}
+
+const DURATION_FIELDS = ["weeks", "days", "hours", "minutes", "seconds", "milliseconds", "microseconds", "nanoseconds"]
+
+// A `Duration`, a `[seconds, nanos]` tuple and a `Duration.DurationObject` are objects too.
+const isTimeoutConfig = (timeout: RequestTimeout | undefined): timeout is TimeoutConfig =>
+  typeof timeout === "object" &&
+  !Array.isArray(timeout) &&
+  !Duration.isDuration(timeout) &&
+  !DURATION_FIELDS.some((field) => field in timeout)
 
 const last = <A>(values: ReadonlyArray<A | undefined>) => values.findLast((value) => value !== undefined)
 
