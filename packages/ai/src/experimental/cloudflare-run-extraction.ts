@@ -7,13 +7,7 @@ import { Auth } from "../route/auth.js"
 import { Endpoint } from "../route/endpoint.js"
 import { MediaProtocol } from "../route/media-protocol.js"
 import { MediaRoute } from "../route/media.js"
-import {
-  ModelID,
-  Usage,
-  mergeJsonRecords,
-  type NativeOptions,
-  type TransportOptions,
-} from "../schema/index.js"
+import { ModelID, Usage, mergeJsonRecords, type ModelOptions } from "../schema/index.js"
 
 const route = MediaProtocol.identity({
   id: "cloudflare-run-extraction",
@@ -108,21 +102,20 @@ export const model = (input: {
   readonly id: string
   readonly auth: Auth.Definition
   readonly baseURL?: Endpoint.BaseURL
-  readonly transport?: TransportOptions
-  readonly native?: NativeOptions
+  readonly options?: ModelOptions
 }): ExtractionModel => ({
-    kind: "extraction",
-    id: ModelID.make(input.id),
-    provider: route.provider,
-    transport: input.transport,
-    route: MediaRoute.inline({
-      protocol,
-      endpoint: Endpoint.path<MediaProtocol.Body, ExtractionRequest>(({ request }) => `/${request.model.id}`, {
-        baseURL: input.baseURL,
-      }),
-      auth: input.auth,
+  kind: "extraction",
+  id: ModelID.make(input.id),
+  provider: route.provider,
+  options: input.options,
+  route: MediaRoute.inline({
+    protocol,
+    endpoint: Endpoint.path<MediaProtocol.Body, ExtractionRequest>(({ request }) => `/${request.model.id}`, {
+      baseURL: input.baseURL,
     }),
-  })
+    auth: input.auth,
+  }),
+})
 
 /** Experimental: Clairic extraction on Cloudflare Workers AI's Run API, at `accountId` or a `baseURL` ending in `/ai/v1`. */
 export const cloudflareWorkersAIExtractionModel = (

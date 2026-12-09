@@ -2,7 +2,6 @@ import { Effect, Schema } from "effect"
 import { Api } from "../api.js"
 import { DecisionResponse, type DecisionPart, type DecisionRequest } from "../decision.js"
 import type { Media } from "../media.js"
-import { DecisionRoute } from "../route/decision.js"
 import { MediaProtocol } from "../route/media-protocol.js"
 import {
   AIError,
@@ -140,7 +139,7 @@ const mediaPart = (request: DecisionRequest, asset: Media.Asset, resolution: str
 
 const decodeDocument = MediaProtocol.identity({ id: ID, name: NAME, provider: "google" }).decodeJson(Response)
 
-export const protocol = DecisionRoute.protocol({
+export const protocol: Api.Decision["protocol"] = {
   id: ID,
   name: NAME,
   body: { from: fromRequest },
@@ -171,7 +170,7 @@ export const protocol = DecisionRoute.protocol({
       })
     }),
   },
-})
+}
 
 /** The API any host of this format binds with its own base URL and auth. */
 export const api = Api.http({

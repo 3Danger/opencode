@@ -1974,9 +1974,9 @@ describe("ModelResolver", () => {
       ])
 
       const expected = { total: 12_000, headers: 3_000, chunk: 4_000 }
-      expect(image?.transport?.http?.timeout).toEqual(expected)
-      expect(video?.transport?.http?.timeout).toEqual(expected)
-      expect(decision?.transport?.http?.timeout).toEqual(expected)
+      expect(image?.options?.http?.timeout).toEqual(expected)
+      expect(video?.options?.http?.timeout).toEqual(expected)
+      expect(decision?.options?.http?.timeout).toEqual(expected)
     }),
   )
 
