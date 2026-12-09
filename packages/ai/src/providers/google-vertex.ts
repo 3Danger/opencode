@@ -1,5 +1,5 @@
 import type { AnyAuthClient } from "google-auth-library"
-import { Config, Effect, Option, Redacted, Struct } from "effect"
+import { Config, Effect, Option, Struct } from "effect"
 import { AnthropicMessages } from "../protocols/anthropic-messages.js"
 import { Gemini } from "../protocols/gemini.js"
 import { GoogleImages } from "../protocols/google-images.js"
@@ -18,6 +18,7 @@ import { OpenResponses } from "../protocols/open-responses.js"
 import { ProviderShared } from "../protocols/shared.js"
 import { GoogleADC } from "../protocols/utils/google-adc.js"
 import { Provider } from "../provider.js"
+import { Secret, type ApiKeyInput } from "../secret.js"
 import { Auth, MissingCredentialError } from "../route/auth.js"
 import { Protocol } from "../route/protocol.js"
 import { HttpTransport } from "../route/transport/http.js"
@@ -90,7 +91,7 @@ const adc = (project: Lazy<string | undefined>) => {
             client ??= GoogleADC.loadClient(resolved)
             const token = await (await client).getAccessToken()
             if (!token.token) throw new Error("Google ADC returned an empty access token")
-            return Redacted.make(token.token)
+            return Secret.make(token.token)
           },
           catch: () => new MissingCredentialError("Google Application Default Credentials"),
         }),
@@ -184,7 +185,7 @@ export const googleVertex = (
     Location &
     // Gemini, Interactions, images, speech, transcription and embeddings take project credentials or an Express Mode API key.
     (| { readonly accessToken?: string; readonly apiKey?: never }
-      | { readonly accessToken?: never; readonly apiKey?: string }
+      | { readonly accessToken?: never; readonly apiKey?: ApiKeyInput }
     ) = {},
 ) => {
   const { accessToken, apiKey, baseURL, location, project, ...settings } = input
@@ -205,7 +206,7 @@ export const googleVertex = (
     accessToken !== undefined
       ? undefined
       : apiKey !== undefined
-        ? apiKey
+        ? Secret.value(apiKey)
         : project !== undefined || location !== undefined
           ? undefined
           : env(["GOOGLE_VERTEX_API_KEY"])
