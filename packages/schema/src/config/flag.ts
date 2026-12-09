@@ -42,7 +42,7 @@ export const registry = {
   mcp_apps:
     "Show MCP Apps (the io.modelcontextprotocol/ui extension) in the desktop app: the interactive view an MCP server attaches to a tool draws in a sandboxed frame under the call, and can call that server's tools with the session's permissions. Tools the server shows only to its app are hidden from the model.",
   env_secrets:
-    "Let the agent ask the user for a secret with request_secret and deliver it to a dotenv file or a command's stdin, without the value reaching the model or being stored by OpenCode. Values typed this way are scrubbed from tool output until the server restarts. Off by default in every build, including local and dev; opt in with OPENCODE_FLAGS=env_secrets or experimental.env_secrets: true.",
+    "Let the agent ask the user for a secret with request_secret and deliver it to a dotenv file or a command's stdin, without the value reaching the model or being stored by OpenCode. Values typed this way are scrubbed from tool output until the server restarts. Once a value is entered in a project, that project's shell commands run outside the process daemon until the server restarts, so their output is scrubbed before it reaches disk; they don't survive a server restart or handoff. Off by default in every build, including local and dev; opt in with OPENCODE_FLAGS=env_secrets or experimental.env_secrets: true.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 
