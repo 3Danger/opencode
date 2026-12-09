@@ -255,9 +255,17 @@ export type InputProperty = {
   readonly required: boolean
 }
 
-export const inputProperties = <R>(tool: Tool<R>): Array<InputProperty> => {
+export const inputProperties = <R>(tool: Tool<R>): Array<InputProperty> => properties(() => inputDocument(tool))
+
+/** The top-level fields of a tool's decoded output, when it is an object. */
+export const outputProperties = <R>(tool: Tool<R>): Array<InputProperty> => {
+  const output = tool.output
+  return output === undefined ? [] : properties(() => schemaDocument(output, true))
+}
+
+const properties = (document: () => ReturnType<typeof schemaDocument>): Array<InputProperty> => {
   try {
-    const schema = inputDocument(tool)?.schema
+    const schema = document()?.schema
     const required = new Set(schema?.required ?? [])
     return Object.entries(schema?.properties ?? {}).map(([name, value]) => ({
       name,
@@ -286,15 +294,17 @@ export const stringParameter = <R>(tool: Tool<R>) => {
   }
 }
 
-const inputDocument = <R>(tool: Tool<R>) => {
-  const document = isEffectSchema(tool.input)
-    ? (Schema.toJsonSchemaDocument(tool.input, { onExcessProperty: "error" }) as {
+const inputDocument = <R>(tool: Tool<R>) => schemaDocument(tool.input, false)
+
+const schemaDocument = (input: SchemaType, decoded: boolean) => {
+  const document = isEffectSchema(input)
+    ? (Schema.toJsonSchemaDocument(decoded ? Schema.toType(input) : input, { onExcessProperty: "error" }) as {
         readonly schema: JsonSchema
         readonly definitions: Readonly<Record<string, JsonSchema>>
       })
     : {
-        schema: tool.input,
-        definitions: { ...(tool.input.definitions ?? {}), ...(tool.input.$defs ?? {}) },
+        schema: input,
+        definitions: { ...(input.definitions ?? {}), ...(input.$defs ?? {}) },
       }
   if (document.schema.$ref === undefined) return document
   const name = definitionName(document.schema.$ref)

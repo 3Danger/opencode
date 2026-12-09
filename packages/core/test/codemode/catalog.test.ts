@@ -268,7 +268,7 @@ describe("CodeModeInstructions.render", () => {
     expect(instructions).toContain("- orders (1 tool, none shown)")
     expect(instructions).not.toContain("tools.orders.lookup(")
     expect(instructions).toContain("The catalog is partial.")
-    expect(instructions).toContain("- search(query: string | {")
+    expect(instructions).toContain("- search(...requests: Array<string | {")
   })
 
   test("treats a catalog of only pinned tools as complete by default", () => {
@@ -299,11 +299,13 @@ describe("CodeModeInstructions.render", () => {
       "The tools listed below, and `search`, cannot be called directly: they only work as JavaScript inside the `execute` tool.",
     )
     expect(partial).toContain(
-      "The catalog is partial. Before calling a tool that is not listed below, find it with the global `search(...)` function. Do not guess tool names.",
+      "The catalog is partial. Before calling a tool that is not listed below, find it with the global `search(...)` function. `search(...)` takes tool paths",
     )
-    expect(partial).toContain("- search(query: string | {")
-    expect(partial).toContain("  /** @integer @exclusiveMinimum 0 */\n  limit?: number,")
-    expect(partial).toContain("  /** @integer @minimum 0 */\n  offset?: number,")
+    expect(partial).toContain("returns compact JSON `{ matches, more, remaining, next }`")
+    expect(partial).toContain("- search(...requests: Array<string | {")
+    expect(partial).toContain(
+      'detail?: "params" }>): Promise<{ matches: Array<{ path: string, description: string, signature: string }>',
+    )
     expect(partial).not.toContain("tools.orders.lookup(input:")
   })
 
@@ -454,7 +456,9 @@ describe("CodeModeInstructions.update", () => {
     // An arriving namespace takes the room the tool was shown in, in the same step its signature changes.
     const arriving = Array.from({ length: 40 }, (_, index) => entry(`aa.tool${index}`, "Tool"))
     const after = [...arriving, ...before.map((tool) => (tool.name === last ? { ...tool, signature } : tool))]
-    const current = CodeModeCatalog.summarize({ tools: after }, { budget: 2_000 }).namespaces.find((namespace) => namespace.name === "ns")
+    const current = CodeModeCatalog.summarize({ tools: after }, { budget: 2_000 }).namespaces.find(
+      (namespace) => namespace.name === "ns",
+    )
     expect(current?.entries.map((item) => item.path)).not.toContain(last)
     expect(update(before, after, 2_000)).toContain(
       `Changed tool listings supersede the previously listed ones:\n  - ${signature} // Tool`,
@@ -478,7 +482,7 @@ describe("CodeModeInstructions.update", () => {
     const text = update([echo], [echo, ...wide], 2_000)
     expect(text).toStartWith("The Code Mode tool catalog has changed.\n\nNew tools are available:\n- bulk (200 tools")
     expect(text).toContain("You can also look up tools that aren't listed with the global `search(...)` function")
-    expect(text).toContain("- search(query: string | {")
+    expect(text).toContain("- search(...requests: Array<string | {")
     expect(update([echo, ...wide], [echo, ...wide, entry("bulk.more", "More")], 2_000)).not.toContain("search(")
     expect(update([echo, ...wide], [echo], 2_000)).not.toContain("search(")
   })

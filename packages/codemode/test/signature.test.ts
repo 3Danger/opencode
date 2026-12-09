@@ -895,12 +895,14 @@ describe("JSDoc signatures in catalogs and search results", () => {
       "  },",
       "}",
     ].join("\n")
-    const signature = `tools.constrained(${type}): Promise<${type}>`
-    expect(runtime.catalog[0]?.signature).toBe(signature)
+    expect(runtime.catalog[0]?.signature).toBe(`tools.constrained(${type}): Promise<${type}>`)
     const result = await Effect.runPromise(runtime.execute('return search({ query: "tools.constrained" })'))
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error("search failed")
-    expect(result.value).toMatchObject({ items: [{ signature }] })
+    // Search keeps the input in full and shortens a long result type to its keys.
+    expect(result.value).toMatchObject({
+      matches: [{ signature: `tools.constrained(${type}): Promise<{ count; name; labels; scores }>` }],
+    })
   })
 
   const runtime = CodeMode.make({ tools: { github: { list_issues: listIssues }, orders: { lookup: lookupOrder } } })
@@ -909,12 +911,12 @@ describe("JSDoc signatures in catalogs and search results", () => {
     const result = await Effect.runPromise(runtime.execute(`return search({ query: ${JSON.stringify(query)} })`))
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error("search failed")
-    return result.value as { items: Array<{ path: string; signature: string }>; remaining: number }
+    return result.value as { matches: Array<{ path: string; signature: string }>; remaining: number }
   }
 
   test("a raw JSON Schema (MCP-style) tool's result signature carries field JSDoc and summaries", async () => {
-    const { items } = await search("list issues repository")
-    const item = items.find(({ path }) => path === "tools.github.list_issues")!
+    const { matches } = await search("list issues repository")
+    const item = matches.find(({ path }) => path === "tools.github.list_issues")!
     expect(item.signature).toBe(
       [
         "tools.github.list_issues({",
@@ -934,31 +936,28 @@ describe("JSDoc signatures in catalogs and search results", () => {
 
   test("an annotated Effect Schema tool's result signature carries field JSDoc (exact-path lookup too)", async () => {
     for (const query of ["look up order", "tools.orders.lookup"]) {
-      const { items } = await search(query)
-      const item = items.find(({ path }) => path === "tools.orders.lookup")!
+      const { matches } = await search(query)
+      const item = matches.find(({ path }) => path === "tools.orders.lookup")!
       expect(item.signature).toBe(
         [
           "tools.orders.lookup({",
           "  /** Order identifier */",
           "  id: string,",
           "  verbose?: boolean,",
-          "}): Promise<{",
-          "  /** Current order status */",
-          "  status: string,",
-          "}>",
+          "}): Promise<{ status: string }>",
         ].join("\n"),
       )
     }
   })
 
-  test("the catalog uses the same JSDoc signatures as search", async () => {
-    const catalog = runtime.catalog
-    const github = (await search("list issues repository")).items.find(
+  test("the catalog and search show the same JSDoc parameters", async () => {
+    const catalog = runtime.catalog.map(({ signature }) => signature)
+    const github = (await search("list issues repository")).matches.find(
       ({ path }) => path === "tools.github.list_issues",
     )!
-    const orders = (await search("look up order")).items.find(({ path }) => path === "tools.orders.lookup")!
-    expect(catalog.map(({ signature }) => signature)).toContain(github.signature)
-    expect(catalog.map(({ signature }) => signature)).toContain(orders.signature)
+    const orders = (await search("look up order")).matches.find(({ path }) => path === "tools.orders.lookup")!
+    expect(catalog).toContain(github.signature)
+    expect(catalog.some((signature) => signature.startsWith(orders.signature.split("): Promise<")[0]!))).toBe(true)
     expect(github.signature).toContain("/** Repository owner */")
   })
 })
@@ -992,7 +991,7 @@ describe("empty input signatures agree with decoding", () => {
     const result = await Effect.runPromise(runtime.execute('return search({ query: "tools.ping" })'))
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error("search failed")
-    expect(result.value).toMatchObject({ items: [{ signature }] })
+    expect(result.value).toMatchObject({ matches: [{ signature }] })
     expect(await Effect.runPromise(runtime.execute("return await tools.ping()"))).toMatchObject({
       ok: true,
       value: "pong",
@@ -1040,7 +1039,7 @@ describe("empty input signatures agree with decoding", () => {
     const result = await Effect.runPromise(runtime.execute('return search({ query: "tools.consume" })'))
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error("search failed")
-    expect(result.value).toMatchObject({ items: [{ signature }] })
+    expect(result.value).toMatchObject({ matches: [{ signature }] })
     expect(await Effect.runPromise(runtime.execute("return await tools.consume()"))).toMatchObject({
       ok: false,
       error: { kind: "InvalidToolInput" },
@@ -1112,8 +1111,8 @@ describe("non-identifier tool paths", () => {
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error("search failed")
 
-    const value = result.value as { items: Array<{ path: string; signature: string }> }
-    expect(value.items[0]?.path).toBe('tools.context7["resolve-library-id"]')
-    expect(value.items[0]?.signature).toContain('tools.context7["resolve-library-id"]({')
+    const value = result.value as { matches: Array<{ path: string; signature: string }> }
+    expect(value.matches[0]?.path).toBe('tools.context7["resolve-library-id"]')
+    expect(value.matches[0]?.signature).toContain('tools.context7["resolve-library-id"]({')
   })
 })

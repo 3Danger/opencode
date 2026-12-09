@@ -986,7 +986,7 @@ describe("OpenAPI.fromSpec", () => {
     expect(result).toMatchObject({ ok: true })
     if (!result.ok) return
     expect(result.value).toMatchObject({
-      items: [
+      matches: [
         {
           path: "tools.api.users.get",
           description: "Get a user",

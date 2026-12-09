@@ -620,7 +620,7 @@ describe("Tool", () => {
             id: `namespace-${query}`,
             name: "execute",
             input: {
-              code: `return search({ query: ${JSON.stringify(query)} }).items.map(item => item.path).join(",")`,
+              code: `return search({ query: ${JSON.stringify(query)} }).matches.map(item => item.path).join(",")`,
             },
           },
         })
