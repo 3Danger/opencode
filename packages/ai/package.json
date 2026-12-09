@@ -118,6 +118,7 @@
     "./providers/openai/responses": "./src/providers/openai/responses.ts",
     "./providers/opencode": "./src/providers/opencode.ts",
     "./providers/opencode/decisions": "./src/providers/opencode/decisions.ts",
+    "./providers/opencode/transcriptions": "./src/providers/opencode/transcriptions.ts",
     "./providers/openrouter": "./src/providers/openrouter.ts",
     "./providers/openrouter/decisions": "./src/providers/openrouter/decisions.ts",
     "./providers/openrouter/embeddings": "./src/providers/openrouter/embeddings.ts",
