@@ -66,11 +66,7 @@ export const runTools = (tools: ReadonlyArray<Tool>, calls: ReadonlyArray<Pendin
     { concurrency: "unbounded" },
   )
 
-const decodeAndExecute = (
-  tool: Tool,
-  execute: NonNullable<Tool["execute"]>,
-  call: ToolCallPart,
-): Effect.Effect<ToolSettlement, ToolFailure | AIError> => {
+const decodeAndExecute = (tool: Tool, execute: NonNullable<Tool["execute"]>, call: ToolCallPart) => {
   const codecs = compiled(tool)
   return codecs.decode(call.input).pipe(
     Effect.mapError((error) => new ToolFailure({ message: `Invalid tool input: ${error.message}` })),
