@@ -139,6 +139,18 @@ describe("HTTP transport timeouts", () => {
     }),
   )
 
+  it.effect("treats a zero whole-request timeout as no limit", () =>
+    Effect.gen(function* () {
+      const fiber = yield* ai
+        .generate(ai.request({ model, prompt: "Hello", http: { timeout: 0 } }))
+        .pipe(Effect.provide(silentServer), Effect.flip, Effect.forkChild({ startImmediately: true }))
+      yield* TestClock.adjust("5 minutes")
+      const error = yield* Fiber.join(fiber)
+
+      expect(error.details).toEqual({ kind: "timeout", scope: "headers" })
+    }),
+  )
+
   it.effect("disables the header timeout with false", () =>
     Effect.gen(function* () {
       const fiber = yield* ai

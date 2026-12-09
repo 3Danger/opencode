@@ -140,11 +140,15 @@ export const timeoutConfig = (timeout: RequestTimeout | undefined): TimeoutConfi
 const DEFAULT_HTTP_TIMEOUT = Duration.millis(DEFAULT_HTTP_TIMEOUT_MS)
 const DEFAULT_CHUNK_TIMEOUT = Duration.millis(DEFAULT_CHUNK_TIMEOUT_MS)
 
-/** Decode a `RequestTimeout` into the `Duration` of each phase. Unlike headers and chunks, `total` has no default. */
+/**
+ * Decode a `RequestTimeout` into the `Duration` of each phase. Unlike headers and chunks, `total` has no default, and a
+ * zero `total` means no whole-request limit, as it always has.
+ */
 export const decodeTimeouts = (timeout: RequestTimeout | undefined): Timeouts => {
   const config = timeoutConfig(timeout)
+  const total = decodeTimeout(config.total, Duration.infinity)
   return {
-    total: decodeTimeout(config.total, Duration.infinity),
+    total: Duration.isZero(total) ? Duration.infinity : total,
     headers: decodeTimeout(config.headers, DEFAULT_HTTP_TIMEOUT),
     chunk: decodeTimeout(config.chunk, DEFAULT_CHUNK_TIMEOUT),
   }
