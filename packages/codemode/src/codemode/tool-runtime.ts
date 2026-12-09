@@ -117,7 +117,8 @@ const SearchResult = Schema.Struct({
   matches: Schema.Array(Schema.Struct({ path: Schema.String, description: Schema.String, signature: Schema.String })),
   more: Schema.Array(Schema.Struct({ path: Schema.String, description: Schema.String, call: Schema.String })),
   remaining: NonNegativeInt,
-  next: Schema.NullOr(SearchRequest),
+  // Several unfinished requests continue together, as a batch.
+  next: Schema.NullOr(Schema.Union([SearchRequest, Schema.Array(SearchRequest)])),
 })
 const SearchOutput = Schema.Struct({
   ...SearchResult.fields,
@@ -721,7 +722,7 @@ const fitResult = (pages: ReadonlyArray<SearchPage>, cap: number) => {
       page.next !== undefined && remaining[index]! > 0
         ? [{ ...page.next, offset: page.next.offset + shown(index) }]
         : [],
-    )[0]
+    )
     const named = pages.filter((page, index) => kept[index]!.names > 0)
     const resolvedNamespace = pages.find((page) => page.resolvedNamespace !== undefined)?.resolvedNamespace
     const unknown = pages.find((page) => page.unknown !== undefined)?.unknown
@@ -751,7 +752,7 @@ const fitResult = (pages: ReadonlyArray<SearchPage>, cap: number) => {
             ),
           }),
       remaining: remaining.reduce((total, count) => total + count, 0),
-      next: next ?? null,
+      next: next.length === 0 ? null : next.length === 1 ? next[0]! : next,
       ...(resolvedNamespace === undefined ? {} : { resolvedNamespace }),
       ...(pages.some((page) => page.didYouMean !== undefined)
         ? { didYouMean: [...new Set(pages.flatMap((page) => page.didYouMean ?? []))] }

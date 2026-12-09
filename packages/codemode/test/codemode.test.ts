@@ -1618,7 +1618,7 @@ describe("search results", () => {
     more: Array<{ path: string; description: string; call: string }>
     names?: Array<string>
     remaining: number
-    next: Record<string, unknown> | null
+    next: unknown
     resolvedNamespace?: unknown
     didYouMean?: Array<string>
     unknown?: string
@@ -1631,14 +1631,14 @@ describe("search results", () => {
 
   test("the advertised signature is rendered from the request and result schemas", () => {
     expect(searchSignature).toBe(
-      'search(...requests: Array<string | { query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" }>): Promise<{ matches: Array<{ path: string; description: string; signature: string }>; more: Array<{ path: string; description: string; call: string }>; remaining: number; next: { query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" } | null }>',
+      'search(...requests: Array<string | { query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" }>): Promise<{ matches: Array<{ path: string; description: string; signature: string }>; more: Array<{ path: string; description: string; call: string }>; remaining: number; next: { query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" } | Array<{ query?: string; namespace?: string; limit?: number; offset?: number; detail?: "params" }> | null }>',
     )
   })
 
   test("following next reaches every tool of a large namespace once, each page within 12 KiB", async () => {
     for (const first of [{ namespace: "big" }, { namespace: "big", detail: "params" }]) {
       const seen: Array<string> = []
-      let request: Record<string, unknown> | null = first
+      let request: unknown = first
       while (request !== null) {
         const page: Result = await search(JSON.stringify(request))
         expect(Buffer.byteLength(JSON.stringify(page))).toBeLessThanOrEqual(12 * 1024)
@@ -1651,6 +1651,25 @@ describe("search results", () => {
       }
       expect(seen).toEqual(Object.keys(big))
     }
+  })
+
+  test("next continues every unfinished request of a batch", async () => {
+    const seen: Array<string> = []
+    let request: unknown = [
+      { namespace: "big", detail: "params" },
+      { namespace: "medium", detail: "params" },
+    ]
+    while (request !== null) {
+      const page: Result = await search(JSON.stringify(request))
+      seen.push(...page.more.map((item) => item.path))
+      request = page.next
+    }
+    expect(seen.toSorted()).toEqual(
+      [
+        ...Object.keys(big).map((name) => `tools.big.${name}`),
+        ...Array.from({ length: 30 }, (_, index) => `tools.medium.step_${index}`),
+      ].toSorted(),
+    )
   })
 
   test("a namespace shows signatures when small, one line per tool when medium", async () => {
