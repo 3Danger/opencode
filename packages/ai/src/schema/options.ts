@@ -127,9 +127,12 @@ export interface RequestHttpOptions<Time = Duration.Input> extends HttpOptions<T
   readonly fetch?: typeof globalThis.fetch
 }
 
-/** Transport settings shared by requests, models and routes. */
+/**
+ * Deployment transport settings of models and APIs. Both APIs share models and APIs, so their time limits are
+ * milliseconds; a request's own `http` takes a `Duration` in the Effect API.
+ */
 export interface TransportOptions {
-  readonly http?: HttpOptions
+  readonly http?: HttpOptions<number>
 }
 
 /** The fields every request shares, whatever its modality. */
@@ -141,8 +144,9 @@ export interface BaseRequest<Model, Options = NativeOptions> {
   readonly apiKey?: string | Secret
 }
 
-export const timeoutConfig = (timeout: RequestTimeout | undefined): TimeoutConfig =>
-  isTimeoutConfig(timeout) ? timeout : { total: timeout }
+export const timeoutConfig = <Time extends Duration.Input>(
+  timeout: RequestTimeout<Time> | undefined,
+): TimeoutConfig<Time> => (isTimeoutConfig(timeout) ? timeout : { total: timeout })
 
 const DEFAULT_HTTP_TIMEOUT = Duration.millis(DEFAULT_HTTP_TIMEOUT_MS)
 const DEFAULT_CHUNK_TIMEOUT = Duration.millis(DEFAULT_CHUNK_TIMEOUT_MS)
@@ -170,7 +174,9 @@ const decodeTimeout = (timeout: Duration.Input | false | undefined, fallback: Du
 const DURATION_FIELDS = ["weeks", "days", "hours", "minutes", "seconds", "milliseconds", "microseconds", "nanoseconds"]
 
 // A `Duration`, a `[seconds, nanos]` tuple and a `Duration.DurationObject` are objects too.
-const isTimeoutConfig = (timeout: RequestTimeout | undefined): timeout is TimeoutConfig =>
+const isTimeoutConfig = <Time extends Duration.Input>(
+  timeout: RequestTimeout<Time> | undefined,
+): timeout is TimeoutConfig<Time> =>
   typeof timeout === "object" &&
   !Array.isArray(timeout) &&
   !Duration.isDuration(timeout) &&
@@ -182,7 +188,9 @@ const someDefined = <A extends object>(value: A) =>
   Object.values(value).some((item) => item !== undefined) ? value : undefined
 
 /** Merge transport settings; later items win, headers, query and body merge by key. */
-export const mergeTransport = (...items: ReadonlyArray<TransportOptions | undefined>): TransportOptions => {
+export const mergeTransport = <Time extends Duration.Input = Duration.Input>(
+  ...items: ReadonlyArray<{ readonly http?: HttpOptions<Time> } | undefined>
+): { readonly http?: HttpOptions<Time> } => {
   const http = items.map((item) => item?.http)
   const timeouts = http.map((item) => timeoutConfig(item?.timeout))
   return {

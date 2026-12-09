@@ -27,7 +27,9 @@ import {
   type TextResponse,
   type CompactionCheckpointResponse,
   type CompactionResponse,
+  type BaseRequest,
   type HttpOptionTypes,
+  type NativeOptions,
   type LLMRequest,
   type StreamEvent,
   type ToolChoice,
@@ -106,6 +108,62 @@ export type RequestHttpOptions = MillisecondHttp["request"]
 export type PromiseRequest<Request> = Request extends unknown
   ? Omit<Request, "http"> & { readonly http?: RequestHttpOptions }
   : never
+
+// The Effect API's request types, as `@opencode/ai` exports them: with `http` time limits in milliseconds.
+type PromiseBaseRequest<Model, Options = NativeOptions> = PromiseRequest<BaseRequest<Model, Options>>
+type PromiseLLMRequest<Model extends LanguageModel = LanguageModel> = PromiseRequest<LLMRequest<Model>>
+type PromiseLLMRequestInput<
+  Model extends LanguageModel = LanguageModel,
+  Tools extends RequestTools = RequestTools,
+  Choice extends ToolChoice.Input = ToolChoice.Input,
+> = PromiseRequest<LLMRequestInput<Model, Tools, Choice>>
+type PromiseLLMLoopInput<
+  Model extends LanguageModel = LanguageModel,
+  Tools extends LoopTools = LoopTools,
+  Choice extends ToolChoice.Input = ToolChoice.Input,
+> = PromiseRequest<LLMLoopInput<Model, Tools, Choice>>
+type PromiseImageRequest<Model extends ImageModel = ImageModel> = PromiseRequest<ImageRequest<Model>>
+type PromiseImageRequestInput<Model extends ImageModel = ImageModel> = PromiseRequest<ImageRequestInput<Model>>
+type PromiseVideoRequest<Model extends VideoModel = VideoModel> = PromiseRequest<VideoRequest<Model>>
+type PromiseVideoRequestInput<Model extends VideoModel = VideoModel> = PromiseRequest<VideoRequestInput<Model>>
+type PromiseSpeechRequest<Model extends SpeechModel = SpeechModel> = PromiseRequest<SpeechRequest<Model>>
+type PromiseSpeechRequestInput<Model extends SpeechModel = SpeechModel> = PromiseRequest<SpeechRequestInput<Model>>
+type PromiseTranscriptionRequest<Model extends TranscriptionModel = TranscriptionModel> = PromiseRequest<
+  TranscriptionRequest<Model>
+>
+type PromiseTranscriptionRequestInput<Model extends TranscriptionModel = TranscriptionModel> = PromiseRequest<
+  TranscriptionRequestInput<Model>
+>
+type PromiseDecisionRequest<
+  Model extends DecisionModel = DecisionModel,
+  Questions extends DecisionQuestions = DecisionQuestions,
+> = PromiseRequest<DecisionRequest<Model, Questions>>
+type PromiseDecisionRequestInput<
+  Model extends DecisionModel = DecisionModel,
+  Questions extends DecisionQuestions = DecisionQuestions,
+> = PromiseRequest<DecisionRequestInput<Model, Questions>>
+type PromiseEmbeddingRequest<Model extends EmbeddingModel = EmbeddingModel> = PromiseRequest<EmbeddingRequest<Model>>
+type PromiseEmbeddingRequestInput<Model extends EmbeddingModel = EmbeddingModel> = PromiseRequest<
+  EmbeddingRequestInput<Model>
+>
+export type {
+  PromiseBaseRequest as BaseRequest,
+  PromiseLLMRequest as LLMRequest,
+  PromiseLLMRequestInput as LLMRequestInput,
+  PromiseLLMLoopInput as LLMLoopInput,
+  PromiseImageRequest as ImageRequest,
+  PromiseImageRequestInput as ImageRequestInput,
+  PromiseVideoRequest as VideoRequest,
+  PromiseVideoRequestInput as VideoRequestInput,
+  PromiseSpeechRequest as SpeechRequest,
+  PromiseSpeechRequestInput as SpeechRequestInput,
+  PromiseTranscriptionRequest as TranscriptionRequest,
+  PromiseTranscriptionRequestInput as TranscriptionRequestInput,
+  PromiseDecisionRequest as DecisionRequest,
+  PromiseDecisionRequestInput as DecisionRequestInput,
+  PromiseEmbeddingRequest as EmbeddingRequest,
+  PromiseEmbeddingRequestInput as EmbeddingRequestInput,
+}
 
 /** How a queued generation is polled, in milliseconds. */
 export type GenerationAwaitOptions = AwaitOptions<number>

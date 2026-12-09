@@ -1,7 +1,7 @@
 import { Duration } from "effect"
 import { ai, type VideoModel } from "../src/effect.js"
 import { OpenAI } from "../src/providers/openai.js"
-import type { RequestTimeout } from "../src/index.js"
+import { LanguageModel, type RequestTimeout } from "../src/index.js"
 import { PromiseAPI } from "./lib/promise-api.js"
 
 // The Effect API takes any `Duration.Input` for a time option; the Promise API takes the same options in milliseconds.
@@ -34,3 +34,17 @@ void PromiseAPI.ai.video.generate({
 export const promiseTimeout: RequestTimeout = { total: Duration.seconds(5) }
 // @ts-expect-error The Promise API polls in milliseconds.
 void PromiseAPI.ai.video.generate({ model: video, prompt: "A kitten" }, { poll: { interval: Duration.seconds(5) } })
+
+// Models, APIs and providers are shared by both APIs, so their HTTP time limits are milliseconds.
+void PromiseAPI.ai.generate({ model: { ...model, options: { http: { timeout: 60_000 } } }, prompt: "Hello" })
+void PromiseAPI.ai.generate({
+  // @ts-expect-error A model's HTTP time limits are milliseconds.
+  model: { ...model, options: { http: { timeout: Duration.minutes(1) } } },
+  prompt: "Hello",
+})
+// @ts-expect-error A model's HTTP time limits are milliseconds.
+void LanguageModel.update(model, { options: { http: { timeout: { headers: "30 seconds" } } } })
+// @ts-expect-error An API's HTTP time limits are milliseconds.
+void model.api.with({ options: { http: { timeout: Duration.seconds(30) } } })
+// @ts-expect-error Provider settings take no HTTP time limits.
+void OpenAI.openai({ apiKey: "test", http: { timeout: Duration.seconds(30) } })
