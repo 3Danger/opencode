@@ -1,6 +1,6 @@
 import { describe, expect } from "bun:test"
 import { Effect, Stream } from "effect"
-import { HttpClientRequest } from "effect/http"
+import { HttpClient, HttpClientRequest } from "effect/http"
 import { Api } from "../src/api.js"
 import { ai, LanguageModel, StreamEvent } from "../src/effect.js"
 import { OpenAIChat } from "../src/protocols/openai-chat.js"
@@ -136,11 +136,11 @@ describe("Api.make", () => {
   const echo = Api.make({
     name: "echo",
     kind: "language",
-    stream: (request, model) =>
+    stream: (request) =>
       Stream.make(
         StreamEvent.textDelta({
           id: "text-0",
-          text: `${model.id}:${request.messages.length}`,
+          text: `${request.model.id}:${request.messages.length}`,
         }),
         StreamEvent.finish({ reason: "stop" }),
       ),
@@ -160,7 +160,7 @@ describe("Api.make", () => {
     }),
   )
 
-  it.effect("sends the function's HTTP through the executor with the caller's middleware", () =>
+  it.effect("sends the function's HttpClient requests through the executor with the caller's middleware", () =>
     Effect.gen(function* () {
       const calls: Array<Call> = []
       const fetching = LanguageModel.make({
@@ -169,11 +169,10 @@ describe("Api.make", () => {
         api: Api.make({
           name: "fetching",
           kind: "language",
-          stream: (_request, _model, options) =>
+          stream: () =>
             Stream.unwrap(
-              options.execute(HttpClientRequest.get("https://custom.test/v1/answer")).pipe(
+              HttpClient.get("https://custom.test/v1/answer").pipe(
                 Effect.flatMap((response) => response.text),
-                Effect.orDie,
                 Effect.map((text) =>
                   Stream.make(StreamEvent.textDelta({ id: "text-0", text }), StreamEvent.finish({ reason: "stop" })),
                 ),
