@@ -261,7 +261,9 @@ OPENROUTER_API_KEY="$(sqlite3 ~/.local/share/opencode/opencode.db \
 OPENCODE_PASSWORD='pair-4097' bun run --cwd packages/cli src/index.ts serve \
   --hostname 0.0.0.0 --port 4097
 ```
-Packed binary: `bun run build --single --skip-web-ui` in `packages/cli` →
-`packages/cli/dist/cli-linux-arm64/bin/opencode`; run it the same way.
+Packed binary: run `OPENCODE_CHANNEL=latest OPENCODE_VERSION=2.4.6 bun run build --single --skip-web-ui`
+in `packages/cli` → `packages/cli/dist/cli-linux-arm64/bin/opencode`; run it the same way. The
+`latest` channel is what makes `databasePath` use the shared `opencode.db`; any other channel
+writes `opencode-<channel>.db` and hides the release sessions.
 Verify: `bun run test test/transcription.test.ts` in `packages/server`, then POST a small WAV and
 expect `{ data: { text } }`.
