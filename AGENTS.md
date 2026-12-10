@@ -228,3 +228,40 @@ const table = sqliteTable("session", {
 - Keep delivery vocabulary explicit. Prompts steer by default. At safe step boundaries, steered compaction takes priority up to the first steered move control; other steers retain enqueue order. At an idle boundary, steers take priority; otherwise exactly one queued item delivers before the runner reevaluates continuation. Inbox items may be cancelled or changed between queue and steer before delivery. Promoting new user input resets the selected agent's step allowance; a batch of steers resets it once.
 - One step is one logical LLM call; its durable record covers only the model-visible span. Do not write "provider turn", and do not use bare "turn" for a single call: "turn" is reserved for the future assistant-turn unit containing all steps from prompt promotion until the session would go idle.
 - Keep event replay ownership separate from clustered Session execution ownership.
+
+## This fork: experimental transcription route
+
+Fork `3Danger/opencode`, branch `transcription-route`, based on tag `v2.4.6`.
+It adds one stateless route for the Android dictation feature:
+
+`POST /api/experimental/transcription`, query `location[directory]`, body
+`{ model: { providerID, id, variant? }, audio: { data: <base64>, mime }, language?, prompt?,
+timestamps?, diarize?, speakers? }`, response `{ data: { text, segments?, words?, language?,
+durationSeconds?, usage?: { seconds?, costUsd? } } }`.
+
+- Group `packages/protocol/src/groups/transcription.ts`, handler
+  `packages/server/src/handlers/transcription.ts`, service method `Generate.transcription`
+  in `packages/core/src/generate.ts`, resolver `ModelResolver.resolveTranscription`.
+- The model catalog already exposes `type` and `GET /api/model?types=transcription`; do not add
+  a second catalog.
+- `packages/ai/src/providers/{openai,openai-compatible,opencode}/transcriptions.ts` are the
+  builtin entrypoints; they must also be listed in the `builtins` map in
+  `packages/core/src/provider.ts`, otherwise a packed binary loses the API binding.
+- `openai-transcription.ts` treats whisper ids after the last `/` as non-streaming and accepts
+  gateway `usage: { seconds, cost }` (OpenRouter).
+- After changing protocol/server: `bun run generate` in `packages/protocol` and
+  `packages/client`; typecheck with `bun run typecheck` per package.
+
+Run from source for development (needs the workspace symlink):
+```bash
+cd /root/projects/opencode-server
+ln -sfn ../../packages/ai node_modules/@opencode/ai
+OPENROUTER_API_KEY="$(sqlite3 ~/.local/share/opencode/opencode.db \
+  "select json_extract(value,'$.key') from credential where integration_id='openrouter' and active=1;")" \
+OPENCODE_PASSWORD='pair-4097' bun run --cwd packages/cli src/index.ts serve \
+  --hostname 0.0.0.0 --port 4097
+```
+Packed binary: `bun run build --single --skip-web-ui` in `packages/cli` →
+`packages/cli/dist/cli-linux-arm64/bin/opencode`; run it the same way.
+Verify: `bun run test test/transcription.test.ts` in `packages/server`, then POST a small WAV and
+expect `{ data: { text } }`.
